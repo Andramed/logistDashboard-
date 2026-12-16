@@ -1,0 +1,335 @@
+{
+  "$defs": {
+    "Action": {
+      "additionalProperties": false,
+      "properties": {
+        "origin": {
+          "enum": [
+            "corner",
+            "body",
+            "unknown"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "note": {
+          "$ref": "#/$defs/Reading"
+        },
+        "kind": {
+          "enum": [
+            "parking",
+            "dostavka",
+            "zagruzka",
+            "check",
+            "loading",
+            "delivery",
+            "start",
+            "trailer_swap",
+            "unload_reload",
+            "other",
+            "unknown"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "date": {
+          "$ref": "#/$defs/Reading"
+        },
+        "time": {
+          "$ref": "#/$defs/Reading"
+        },
+        "time_to": {
+          "$ref": "#/$defs/Reading"
+        },
+        "time_role": {
+          "enum": [
+            "appointment",
+            "eta",
+            "actual",
+            "check",
+            "start",
+            "deadline",
+            "unknown"
+          ],
+          "title": "Time Role",
+          "type": "string"
+        },
+        "stop_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Stop Index"
+        }
+      },
+      "required": [
+        "origin",
+        "note",
+        "kind",
+        "date",
+        "time",
+        "time_to",
+        "time_role",
+        "stop_index"
+      ],
+      "title": "Action",
+      "type": "object"
+    },
+    "Code": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "reading": {
+          "$ref": "#/$defs/Reading"
+        }
+      },
+      "required": [
+        "label",
+        "reading"
+      ],
+      "title": "Code",
+      "type": "object"
+    },
+    "Order": {
+      "additionalProperties": false,
+      "properties": {
+        "template": {
+          "enum": [
+            "DKV_KOITO",
+            "DKV_DENSO",
+            "KRCD",
+            "PCD",
+            "DDV",
+            "DHL",
+            "GEFCO_24PLUS",
+            "GEFCO_DOURGES",
+            "DAS1_LESQUIN",
+            "CAP10_TRADISA",
+            "DDP30_ONCD",
+            "UNKNOWN"
+          ],
+          "title": "Template",
+          "type": "string"
+        },
+        "header_codes": {
+          "items": {
+            "$ref": "#/$defs/Code"
+          },
+          "title": "Header Codes",
+          "type": "array"
+        },
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/Action"
+          },
+          "title": "Actions",
+          "type": "array"
+        },
+        "pages": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Pages",
+          "type": "array"
+        },
+        "order_ref": {
+          "$ref": "#/$defs/Reading"
+        },
+        "route": {
+          "$ref": "#/$defs/Reading"
+        },
+        "truck": {
+          "$ref": "#/$defs/Reading"
+        },
+        "trailer": {
+          "$ref": "#/$defs/Reading"
+        },
+        "references": {
+          "items": {
+            "$ref": "#/$defs/Reading"
+          },
+          "title": "References",
+          "type": "array"
+        },
+        "stops": {
+          "items": {
+            "$ref": "#/$defs/Stop"
+          },
+          "title": "Stops",
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "$ref": "#/$defs/Reading"
+          },
+          "title": "Notes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "template",
+        "header_codes",
+        "actions",
+        "pages",
+        "order_ref",
+        "route",
+        "truck",
+        "trailer",
+        "references",
+        "stops",
+        "notes"
+      ],
+      "title": "Order",
+      "type": "object"
+    },
+    "Reading": {
+      "additionalProperties": false,
+      "properties": {
+        "raw": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Raw"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Page"
+        },
+        "source": {
+          "enum": [
+            "printed",
+            "handwritten",
+            "mixed",
+            "unknown"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "quality": {
+          "enum": [
+            "clear",
+            "uncertain",
+            "illegible",
+            "missing"
+          ],
+          "title": "Quality",
+          "type": "string"
+        }
+      },
+      "required": [
+        "raw",
+        "value",
+        "page",
+        "source",
+        "quality"
+      ],
+      "title": "Reading",
+      "type": "object"
+    },
+    "Stop": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "start",
+            "unload_reload",
+            "delivery",
+            "loading",
+            "unloading",
+            "driver_change",
+            "parking",
+            "trailer_drop",
+            "trailer_pickup",
+            "trailer_swap",
+            "other",
+            "unknown"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "site": {
+          "$ref": "#/$defs/Reading"
+        },
+        "date": {
+          "$ref": "#/$defs/Reading"
+        },
+        "time_from": {
+          "$ref": "#/$defs/Reading"
+        },
+        "time_to": {
+          "$ref": "#/$defs/Reading"
+        }
+      },
+      "required": [
+        "kind",
+        "site",
+        "date",
+        "time_from",
+        "time_to"
+      ],
+      "title": "Stop",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "orders": {
+      "items": {
+        "$ref": "#/$defs/Order"
+      },
+      "title": "Orders",
+      "type": "array"
+    },
+    "unassigned_notes": {
+      "items": {
+        "$ref": "#/$defs/Reading"
+      },
+      "title": "Unassigned Notes",
+      "type": "array"
+    },
+    "unassigned_pages": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Unassigned Pages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "orders",
+    "unassigned_notes",
+    "unassigned_pages"
+  ],
+  "title": "Extraction",
+  "type": "object"
+}

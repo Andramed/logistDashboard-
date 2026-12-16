@@ -1,0 +1,174 @@
+{
+  "orders": [
+    {
+      "template": "DKV_KOITO",
+      "header_codes": [
+        {
+          "label": "LTM",
+          "reading": {
+            "raw": "LTM 9000",
+            "value": "LTM 9000",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          }
+        },
+        {
+          "label": "GEF(1)",
+          "reading": {
+            "raw": "0007",
+            "value": "0007",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          }
+        },
+        {
+          "label": "GEF(2)",
+          "reading": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "origin": "corner",
+          "note": {
+            "raw": "Доставка ETA 00³⁰",
+            "value": "Доставка ETA 00³⁰",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          },
+          "kind": "delivery",
+          "date": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          },
+          "time": {
+            "raw": "00³⁰",
+            "value": "00:30",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          },
+          "time_to": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          },
+          "time_role": "eta",
+          "stop_index": null
+        }
+      ],
+      "pages": [
+        1
+      ],
+      "order_ref": {
+        "raw": null,
+        "value": null,
+        "page": null,
+        "source": "unknown",
+        "quality": "missing"
+      },
+      "route": {
+        "raw": "DKV5 09",
+        "value": "DKV5 09",
+        "page": 1,
+        "source": "mixed",
+        "quality": "clear"
+      },
+      "truck": {
+        "raw": null,
+        "value": null,
+        "page": null,
+        "source": "unknown",
+        "quality": "missing"
+      },
+      "trailer": {
+        "raw": null,
+        "value": null,
+        "page": null,
+        "source": "unknown",
+        "quality": "missing"
+      },
+      "references": [],
+      "stops": [
+        {
+          "kind": "loading",
+          "site": {
+            "raw": "Test A",
+            "value": "Test A",
+            "page": 1,
+            "source": "printed",
+            "quality": "clear"
+          },
+          "date": {
+            "raw": "2026-12-17",
+            "value": "2026-12-17",
+            "page": 1,
+            "source": "printed",
+            "quality": "clear"
+          },
+          "time_from": {
+            "raw": "23:40",
+            "value": "23:40",
+            "page": 1,
+            "source": "printed",
+            "quality": "clear"
+          },
+          "time_to": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          }
+        },
+        {
+          "kind": "unloading",
+          "site": {
+            "raw": "Test B",
+            "value": "Test B",
+            "page": 1,
+            "source": "printed",
+            "quality": "clear"
+          },
+          "date": {
+            "raw": "2026-12-18",
+            "value": "2026-12-18",
+            "page": 1,
+            "source": "printed",
+            "quality": "clear"
+          },
+          "time_from": {
+            "raw": "03:15",
+            "value": "03:15",
+            "page": 1,
+            "source": "printed",
+            "quality": "clear"
+          },
+          "time_to": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          }
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "unassigned_notes": [],
+  "unassigned_pages": []
+}

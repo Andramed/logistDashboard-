@@ -1,0 +1,2761 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Toyota OCR",
+    "version": "0.4.0",
+    "description": "Contract pilot. Mock local exclusiv pentru PDF-ul fictiv. Backendul privat va necesita autentificare și verificarea proprietarului."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8765"
+    }
+  ],
+  "paths": {
+    "/api/v1/toyota/budget": {
+      "get": {
+        "operationId": "getTokenBudget",
+        "responses": {
+          "200": {
+            "description": "Bugetul local al zilei UTC",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cerere incorectă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acces refuzat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Import inexistent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versiune sau stare incompatibilă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Document prea mare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tip incompatibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Date de verificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limită atinsă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviciu indisponibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/toyota/imports/{id}/plan": {
+      "get": {
+        "operationId": "getRoutingPlan",
+        "responses": {
+          "200": {
+            "description": "Plan local de recunoaștere",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cerere incorectă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acces refuzat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Import inexistent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versiune sau stare incompatibilă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Document prea mare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tip incompatibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Date de verificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limită atinsă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviciu indisponibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/toyota/settings": {
+      "get": {
+        "operationId": "getSettings",
+        "responses": {
+          "200": {
+            "description": "Setări publice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cerere incorectă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acces refuzat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Import inexistent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versiune sau stare incompatibilă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Document prea mare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tip incompatibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Date de verificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limită atinsă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviciu indisponibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/toyota/imports": {
+      "post": {
+        "operationId": "uploadPdf",
+        "responses": {
+          "200": {
+            "description": "Import existent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Import creat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cerere incorectă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acces refuzat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Import inexistent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versiune sau stare incompatibilă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Document prea mare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tip incompatibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Date de verificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limită atinsă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviciu indisponibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/toyota/imports/{id}": {
+      "get": {
+        "operationId": "getJob",
+        "responses": {
+          "200": {
+            "description": "Import",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cerere incorectă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acces refuzat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Import inexistent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versiune sau stare incompatibilă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Document prea mare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tip incompatibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Date de verificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limită atinsă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviciu indisponibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/toyota/imports/{id}/source": {
+      "get": {
+        "operationId": "getPdf",
+        "responses": {
+          "200": {
+            "description": "Original",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cerere incorectă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acces refuzat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Import inexistent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versiune sau stare incompatibilă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Document prea mare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tip incompatibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Date de verificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limită atinsă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviciu indisponibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/toyota/imports/{id}/recognize": {
+      "post": {
+        "operationId": "startRecognition",
+        "responses": {
+          "202": {
+            "description": "Prelucrare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cerere incorectă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acces refuzat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Import inexistent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versiune sau stare incompatibilă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Document prea mare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tip incompatibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Date de verificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limită atinsă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviciu indisponibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Start"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/toyota/imports/{id}/draft": {
+      "put": {
+        "operationId": "saveDraft",
+        "responses": {
+          "200": {
+            "description": "Import",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cerere incorectă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acces refuzat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Import inexistent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versiune sau stare incompatibilă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Document prea mare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tip incompatibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Date de verificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limită atinsă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviciu indisponibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Update"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/toyota/imports/{id}/confirm": {
+      "post": {
+        "operationId": "confirmImport",
+        "responses": {
+          "200": {
+            "description": "Import",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cerere incorectă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acces refuzat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Import inexistent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versiune sau stare incompatibilă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Document prea mare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tip incompatibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Date de verificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limită atinsă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviciu indisponibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Confirm"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Action": {
+        "additionalProperties": false,
+        "properties": {
+          "origin": {
+            "enum": [
+              "corner",
+              "body",
+              "unknown"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "note": {
+            "$ref": "#/components/schemas/Reading"
+          },
+          "kind": {
+            "enum": [
+              "parking",
+              "dostavka",
+              "zagruzka",
+              "check",
+              "loading",
+              "delivery",
+              "start",
+              "trailer_swap",
+              "unload_reload",
+              "other",
+              "unknown"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "date": {
+            "$ref": "#/components/schemas/Reading"
+          },
+          "time": {
+            "$ref": "#/components/schemas/Reading"
+          },
+          "time_to": {
+            "$ref": "#/components/schemas/Reading"
+          },
+          "time_role": {
+            "enum": [
+              "appointment",
+              "eta",
+              "actual",
+              "check",
+              "start",
+              "deadline",
+              "unknown"
+            ],
+            "title": "Time Role",
+            "type": "string"
+          },
+          "stop_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Index"
+          }
+        },
+        "required": [
+          "origin",
+          "note",
+          "kind",
+          "date",
+          "time",
+          "time_to",
+          "time_role",
+          "stop_index"
+        ],
+        "title": "Action",
+        "type": "object"
+      },
+      "ActionDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "origin": {
+            "enum": [
+              "corner",
+              "body",
+              "unknown"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "kind": {
+            "enum": [
+              "parking",
+              "dostavka",
+              "zagruzka",
+              "check",
+              "loading",
+              "delivery",
+              "start",
+              "trailer_swap",
+              "unload_reload",
+              "other",
+              "unknown"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
+          },
+          "time_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To"
+          },
+          "time_role": {
+            "enum": [
+              "appointment",
+              "eta",
+              "actual",
+              "check",
+              "start",
+              "deadline",
+              "unknown"
+            ],
+            "title": "Time Role",
+            "type": "string"
+          },
+          "stop_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Index"
+          }
+        },
+        "required": [
+          "origin",
+          "note",
+          "kind",
+          "date",
+          "time",
+          "time_to",
+          "time_role",
+          "stop_index"
+        ],
+        "title": "ActionDraft",
+        "type": "object"
+      },
+      "Code": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/Reading"
+          }
+        },
+        "required": [
+          "label",
+          "reading"
+        ],
+        "title": "Code",
+        "type": "object"
+      },
+      "CodeDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading"
+          }
+        },
+        "required": [
+          "label",
+          "reading"
+        ],
+        "title": "CodeDraft",
+        "type": "object"
+      },
+      "Draft": {
+        "additionalProperties": false,
+        "properties": {
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/OrderDraft"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "unassigned_notes": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Unassigned Notes",
+            "type": "array"
+          },
+          "unassigned_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Unassigned Pages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "orders",
+          "unassigned_notes",
+          "unassigned_pages"
+        ],
+        "title": "Draft",
+        "type": "object"
+      },
+      "Extraction": {
+        "additionalProperties": false,
+        "properties": {
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "unassigned_notes": {
+            "items": {
+              "$ref": "#/components/schemas/Reading"
+            },
+            "title": "Unassigned Notes",
+            "type": "array"
+          },
+          "unassigned_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Unassigned Pages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "orders",
+          "unassigned_notes",
+          "unassigned_pages"
+        ],
+        "title": "Extraction",
+        "type": "object"
+      },
+      "Issue": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "block",
+              "review"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "code",
+          "level",
+          "message"
+        ],
+        "title": "Issue",
+        "type": "object"
+      },
+      "Operation": {
+        "additionalProperties": false,
+        "properties": {
+          "order_index": {
+            "title": "Order Index",
+            "type": "integer"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "fleet_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fleet Number"
+          },
+          "line_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Number"
+          },
+          "trailers": {
+            "items": {
+              "$ref": "#/components/schemas/TrailerNumber"
+            },
+            "title": "Trailers",
+            "type": "array"
+          },
+          "current_trailer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Trailer"
+          },
+          "next_trailer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Trailer"
+          },
+          "tour_trailer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tour Trailer"
+          },
+          "priority_source": {
+            "enum": [
+              "corner",
+              "review"
+            ],
+            "title": "Priority Source",
+            "type": "string"
+          },
+          "suppressed_action_indices": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Suppressed Action Indices",
+            "type": "array"
+          },
+          "stop_times_suppressed": {
+            "title": "Stop Times Suppressed",
+            "type": "boolean"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/Stage"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "order_index",
+          "company",
+          "fleet_number",
+          "line_number",
+          "trailers",
+          "current_trailer",
+          "next_trailer",
+          "tour_trailer",
+          "priority_source",
+          "suppressed_action_indices",
+          "stop_times_suppressed",
+          "stages"
+        ],
+        "title": "Operation",
+        "type": "object"
+      },
+      "Order": {
+        "additionalProperties": false,
+        "properties": {
+          "template": {
+            "enum": [
+              "DKV_KOITO",
+              "DKV_DENSO",
+              "KRCD",
+              "PCD",
+              "DDV",
+              "DHL",
+              "GEFCO_24PLUS",
+              "GEFCO_DOURGES",
+              "DAS1_LESQUIN",
+              "CAP10_TRADISA",
+              "DDP30_ONCD",
+              "UNKNOWN"
+            ],
+            "title": "Template",
+            "type": "string"
+          },
+          "header_codes": {
+            "items": {
+              "$ref": "#/components/schemas/Code"
+            },
+            "title": "Header Codes",
+            "type": "array"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "pages": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "order_ref": {
+            "$ref": "#/components/schemas/Reading"
+          },
+          "route": {
+            "$ref": "#/components/schemas/Reading"
+          },
+          "truck": {
+            "$ref": "#/components/schemas/Reading"
+          },
+          "trailer": {
+            "$ref": "#/components/schemas/Reading"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/Reading"
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/Stop"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/Reading"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "template",
+          "header_codes",
+          "actions",
+          "pages",
+          "order_ref",
+          "route",
+          "truck",
+          "trailer",
+          "references",
+          "stops",
+          "notes"
+        ],
+        "title": "Order",
+        "type": "object"
+      },
+      "OrderDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "pending",
+              "include",
+              "exclude"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "template": {
+            "enum": [
+              "DKV_KOITO",
+              "DKV_DENSO",
+              "KRCD",
+              "PCD",
+              "DDV",
+              "DHL",
+              "GEFCO_24PLUS",
+              "GEFCO_DOURGES",
+              "DAS1_LESQUIN",
+              "CAP10_TRADISA",
+              "DDP30_ONCD",
+              "UNKNOWN"
+            ],
+            "title": "Template",
+            "type": "string"
+          },
+          "header_codes": {
+            "items": {
+              "$ref": "#/components/schemas/CodeDraft"
+            },
+            "title": "Header Codes",
+            "type": "array"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDraft"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "pages": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "order_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Ref"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route"
+          },
+          "truck": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Truck"
+          },
+          "trailer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trailer"
+          },
+          "references": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/StopDraft"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "decision",
+          "template",
+          "header_codes",
+          "actions",
+          "pages",
+          "order_ref",
+          "route",
+          "truck",
+          "trailer",
+          "references",
+          "stops",
+          "notes"
+        ],
+        "title": "OrderDraft",
+        "type": "object"
+      },
+      "Reading": {
+        "additionalProperties": false,
+        "properties": {
+          "raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "source": {
+            "enum": [
+              "printed",
+              "handwritten",
+              "mixed",
+              "unknown"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "quality": {
+            "enum": [
+              "clear",
+              "uncertain",
+              "illegible",
+              "missing"
+            ],
+            "title": "Quality",
+            "type": "string"
+          }
+        },
+        "required": [
+          "raw",
+          "value",
+          "page",
+          "source",
+          "quality"
+        ],
+        "title": "Reading",
+        "type": "object"
+      },
+      "Stage": {
+        "additionalProperties": false,
+        "properties": {
+          "action_index": {
+            "title": "Action Index",
+            "type": "integer"
+          },
+          "task": {
+            "enum": [
+              "parking",
+              "dostavka",
+              "zagruzka",
+              "check",
+              "loading",
+              "delivery",
+              "start",
+              "trailer_swap",
+              "unload_reload",
+              "other",
+              "unknown"
+            ],
+            "title": "Task",
+            "type": "string"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
+          },
+          "time_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To"
+          },
+          "time_role": {
+            "enum": [
+              "appointment",
+              "eta",
+              "actual",
+              "check",
+              "start",
+              "deadline",
+              "unknown"
+            ],
+            "title": "Time Role",
+            "type": "string"
+          },
+          "load_state": {
+            "enum": [
+              "loaded",
+              "empty",
+              "unknown"
+            ],
+            "title": "Load State",
+            "type": "string"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
+          },
+          "destination_type": {
+            "anyOf": [
+              {
+                "const": "loading_point",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Type"
+          },
+          "needs_stage_check": {
+            "title": "Needs Stage Check",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action_index",
+          "task",
+          "date",
+          "time",
+          "time_to",
+          "time_role",
+          "load_state",
+          "destination",
+          "destination_type",
+          "needs_stage_check"
+        ],
+        "title": "Stage",
+        "type": "object"
+      },
+      "Stop": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "start",
+              "unload_reload",
+              "delivery",
+              "loading",
+              "unloading",
+              "driver_change",
+              "parking",
+              "trailer_drop",
+              "trailer_pickup",
+              "trailer_swap",
+              "other",
+              "unknown"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "site": {
+            "$ref": "#/components/schemas/Reading"
+          },
+          "date": {
+            "$ref": "#/components/schemas/Reading"
+          },
+          "time_from": {
+            "$ref": "#/components/schemas/Reading"
+          },
+          "time_to": {
+            "$ref": "#/components/schemas/Reading"
+          }
+        },
+        "required": [
+          "kind",
+          "site",
+          "date",
+          "time_from",
+          "time_to"
+        ],
+        "title": "Stop",
+        "type": "object"
+      },
+      "StopDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "start",
+              "unload_reload",
+              "delivery",
+              "loading",
+              "unloading",
+              "driver_change",
+              "parking",
+              "trailer_drop",
+              "trailer_pickup",
+              "trailer_swap",
+              "other",
+              "unknown"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "time_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time From"
+          },
+          "time_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To"
+          }
+        },
+        "required": [
+          "kind",
+          "site",
+          "date",
+          "time_from",
+          "time_to"
+        ],
+        "title": "StopDraft",
+        "type": "object"
+      },
+      "TrailerNumber": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "role": {
+            "enum": [
+              "current",
+              "next",
+              "tour"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "number",
+          "role"
+        ],
+        "title": "TrailerNumber",
+        "type": "object"
+      },
+      "Usage": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Model"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "enum": [
+                  "standard",
+                  "advanced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Group"
+          },
+          "total_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Total Tokens"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "input_tokens",
+          "output_tokens"
+        ],
+        "title": "Usage",
+        "type": "object"
+      },
+      "Job": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "uploaded",
+              "processing",
+              "review",
+              "failed",
+              "confirmed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "page_count": {
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "demo",
+              "openai_test",
+              "private",
+              "local_review"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "extraction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Extraction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Draft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saved_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Saved Ids",
+            "type": "array"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/Operation"
+            },
+            "title": "Operations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "revision",
+          "page_count",
+          "mode",
+          "extraction",
+          "draft",
+          "issues",
+          "error_code",
+          "usage",
+          "saved_ids",
+          "operations"
+        ],
+        "title": "Job",
+        "type": "object"
+      },
+      "Settings": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "demo",
+              "openai_test",
+              "private"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "max_bytes": {
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "max_pages": {
+            "title": "Max Pages",
+            "type": "integer"
+          },
+          "external_processing": {
+            "title": "External Processing",
+            "type": "boolean"
+          },
+          "may_incur_cost": {
+            "title": "May Incur Cost",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "max_bytes",
+          "max_pages",
+          "external_processing",
+          "may_incur_cost"
+        ],
+        "title": "Settings",
+        "type": "object"
+      },
+      "Start": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "approve_external": {
+            "title": "Approve External",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revision",
+          "approve_external"
+        ],
+        "title": "Start",
+        "type": "object"
+      },
+      "Update": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/Draft"
+          }
+        },
+        "required": [
+          "revision",
+          "draft"
+        ],
+        "title": "Update",
+        "type": "object"
+      },
+      "Confirm": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "checked_orders": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Checked Orders",
+            "type": "array"
+          },
+          "accept_warnings": {
+            "title": "Accept Warnings",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revision",
+          "checked_orders",
+          "accept_warnings"
+        ],
+        "title": "Confirm",
+        "type": "object"
+      },
+      "Problem": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "title": "Issues",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "issues"
+        ],
+        "title": "Problem",
+        "type": "object"
+      },
+      "Pool": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "enum": [
+              "standard",
+              "advanced"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "daily_quota": {
+            "title": "Daily Quota",
+            "type": "integer"
+          },
+          "local_cap": {
+            "title": "Local Cap",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "reserved": {
+            "title": "Reserved",
+            "type": "integer"
+          },
+          "other_usage": {
+            "title": "Other Usage",
+            "type": "integer"
+          },
+          "available": {
+            "title": "Available",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "warning",
+              "blocked"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "models",
+          "daily_quota",
+          "local_cap",
+          "input_tokens",
+          "output_tokens",
+          "reserved",
+          "other_usage",
+          "available",
+          "state"
+        ],
+        "title": "Pool",
+        "type": "object"
+      },
+      "Snapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "day_utc": {
+            "title": "Day Utc",
+            "type": "string"
+          },
+          "reset_at": {
+            "title": "Reset At",
+            "type": "string"
+          },
+          "profile": {
+            "title": "Profile",
+            "type": "string"
+          },
+          "toyota_percent": {
+            "title": "Toyota Percent",
+            "type": "integer"
+          },
+          "max_request_tokens": {
+            "title": "Max Request Tokens",
+            "type": "integer"
+          },
+          "provider_verified": {
+            "title": "Provider Verified",
+            "type": "boolean"
+          },
+          "pools": {
+            "items": {
+              "$ref": "#/components/schemas/Pool"
+            },
+            "title": "Pools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "day_utc",
+          "reset_at",
+          "profile",
+          "toyota_percent",
+          "max_request_tokens",
+          "provider_verified",
+          "pools"
+        ],
+        "title": "Snapshot",
+        "type": "object"
+      },
+      "Decision": {
+        "additionalProperties": false,
+        "properties": {
+          "pages": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "order_indices": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Order Indices",
+            "type": "array"
+          },
+          "tier": {
+            "enum": [
+              "local",
+              "mini",
+              "full",
+              "review"
+            ],
+            "title": "Tier",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "enum": [
+                  "standard",
+                  "advanced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "max_output_tokens": {
+            "title": "Max Output Tokens",
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pages",
+          "order_indices",
+          "tier",
+          "model",
+          "group",
+          "max_output_tokens",
+          "reasons"
+        ],
+        "title": "Decision",
+        "type": "object"
+      },
+      "Plan": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "const": "original_ocr",
+            "title": "Basis",
+            "type": "string"
+          },
+          "external_call": {
+            "title": "External Call",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "basis",
+          "external_call",
+          "items"
+        ],
+        "title": "Plan",
+        "type": "object"
+      }
+    }
+  }
+}

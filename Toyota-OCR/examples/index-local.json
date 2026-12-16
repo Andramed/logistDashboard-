@@ -1,0 +1,158 @@
+[
+  {
+    "page": 1,
+    "template": "DKV_KOITO",
+    "lines": 17,
+    "status": "review"
+  },
+  {
+    "page": 2,
+    "template": "DKV_KOITO",
+    "lines": 18,
+    "status": "review"
+  },
+  {
+    "page": 3,
+    "template": "DKV_KOITO",
+    "lines": 17,
+    "status": "review"
+  },
+  {
+    "page": 4,
+    "template": "DKV_KOITO",
+    "lines": 17,
+    "status": "review"
+  },
+  {
+    "page": 5,
+    "template": "DKV_DENSO",
+    "lines": 20,
+    "status": "review"
+  },
+  {
+    "page": 6,
+    "template": "DKV_DENSO",
+    "lines": 21,
+    "status": "review"
+  },
+  {
+    "page": 7,
+    "template": "DKV_DENSO",
+    "lines": 20,
+    "status": "review"
+  },
+  {
+    "page": 8,
+    "template": "DKV_DENSO",
+    "lines": 22,
+    "status": "review"
+  },
+  {
+    "page": 9,
+    "template": "DKV_DENSO",
+    "lines": 20,
+    "status": "review"
+  },
+  {
+    "page": 10,
+    "template": "DKV_DENSO",
+    "lines": 22,
+    "status": "review"
+  },
+  {
+    "page": 11,
+    "template": "DKV_DENSO",
+    "lines": 22,
+    "status": "review"
+  },
+  {
+    "page": 12,
+    "template": "KRCD",
+    "lines": 47,
+    "status": "review"
+  },
+  {
+    "page": 13,
+    "template": "KRCD",
+    "lines": 52,
+    "status": "review"
+  },
+  {
+    "page": 14,
+    "template": "PCD",
+    "lines": 22,
+    "status": "review"
+  },
+  {
+    "page": 15,
+    "template": "DDV",
+    "lines": 33,
+    "status": "review"
+  },
+  {
+    "page": 16,
+    "template": "DDV",
+    "lines": 32,
+    "status": "review"
+  },
+  {
+    "page": 17,
+    "template": "DDV",
+    "lines": 31,
+    "status": "review"
+  },
+  {
+    "page": 18,
+    "template": "DDV",
+    "lines": 34,
+    "status": "review"
+  },
+  {
+    "page": 19,
+    "template": "DDV",
+    "lines": 35,
+    "status": "review"
+  },
+  {
+    "page": 20,
+    "template": "DDV",
+    "lines": 36,
+    "status": "review"
+  },
+  {
+    "page": 21,
+    "template": "DDV",
+    "lines": 31,
+    "status": "review"
+  },
+  {
+    "page": 22,
+    "template": "DHL",
+    "lines": 74,
+    "status": "review"
+  },
+  {
+    "page": 23,
+    "template": "DHL",
+    "lines": 99,
+    "status": "review"
+  },
+  {
+    "page": 24,
+    "template": "GEFCO_24PLUS",
+    "lines": 23,
+    "status": "review"
+  },
+  {
+    "page": 25,
+    "template": "GEFCO_DOURGES",
+    "lines": 16,
+    "status": "review"
+  },
+  {
+    "page": 26,
+    "template": "GEFCO_DOURGES",
+    "lines": 19,
+    "status": "review"
+  }
+]

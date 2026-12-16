@@ -1,0 +1,35 @@
+# Instalări locale și ieșiri
+.venv/
+node_modules/
+dist/
+build/
+coverage/
+__pycache__/
+*.pyc
+*.exe
+*.tsbuildinfo
+*.log
+
+# Chei, date de tură, rezultate OCR și registre locale
+.env
+.env.*
+!.env.example
+*.sqlite*
+*.db
+data/
+private/
+uploads/
+scans/
+work/
+*.pdf
+!examples/Toyota-DEMO.pdf
+*.json
+!budget.json
+!contract/*.json
+!examples/*.json
+!web/package.json
+!web/package-lock.json
+!web/tsconfig*.json
+!web/public/*.example.json
+test-results/
+!.env.example

@@ -1,0 +1,440 @@
+{
+  "orders": [
+    {
+      "template": "UNKNOWN",
+      "header_codes": [
+        {
+          "label": "LTM",
+          "reading": {
+            "raw": "LTM 112",
+            "value": "LTM 112",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          }
+        },
+        {
+          "label": "GEF",
+          "reading": {
+            "raw": "0071",
+            "value": "0071",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "origin": "corner",
+          "note": {
+            "raw": "Dostavka",
+            "value": "Dostavka",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          },
+          "kind": "dostavka",
+          "date": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          },
+          "time": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          },
+          "time_to": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          },
+          "time_role": "unknown",
+          "stop_index": null
+        }
+      ],
+      "pages": [
+        1
+      ],
+      "order_ref": {
+        "raw": null,
+        "value": null,
+        "page": null,
+        "source": "unknown",
+        "quality": "missing"
+      },
+      "route": {
+        "raw": "DKV5 09",
+        "value": "DKV5 09",
+        "page": 1,
+        "source": "mixed",
+        "quality": "clear"
+      },
+      "truck": {
+        "raw": "LTM 112",
+        "value": "LTM 112",
+        "page": 1,
+        "source": "handwritten",
+        "quality": "clear"
+      },
+      "trailer": {
+        "raw": null,
+        "value": null,
+        "page": null,
+        "source": "unknown",
+        "quality": "missing"
+      },
+      "references": [],
+      "stops": [],
+      "notes": []
+    },
+    {
+      "template": "UNKNOWN",
+      "header_codes": [
+        {
+          "label": "LTM",
+          "reading": {
+            "raw": "LTM113",
+            "value": "LTM113",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          }
+        },
+        {
+          "label": "GEF(1)",
+          "reading": {
+            "raw": "T02",
+            "value": "T02",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          }
+        },
+        {
+          "label": "GEF(2)",
+          "reading": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "origin": "corner",
+          "note": {
+            "raw": "Загрузка",
+            "value": "Загрузка",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          },
+          "kind": "zagruzka",
+          "date": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          },
+          "time": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          },
+          "time_to": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          },
+          "time_role": "unknown",
+          "stop_index": null
+        }
+      ],
+      "pages": [
+        1
+      ],
+      "order_ref": {
+        "raw": null,
+        "value": null,
+        "page": null,
+        "source": "unknown",
+        "quality": "missing"
+      },
+      "route": {
+        "raw": "DDV104",
+        "value": "DDV104",
+        "page": 1,
+        "source": "mixed",
+        "quality": "clear"
+      },
+      "truck": {
+        "raw": "LTM113",
+        "value": "LTM113",
+        "page": 1,
+        "source": "handwritten",
+        "quality": "clear"
+      },
+      "trailer": {
+        "raw": null,
+        "value": null,
+        "page": null,
+        "source": "unknown",
+        "quality": "missing"
+      },
+      "references": [],
+      "stops": [],
+      "notes": []
+    },
+    {
+      "template": "UNKNOWN",
+      "header_codes": [
+        {
+          "label": "LTM",
+          "reading": {
+            "raw": "LTM 014",
+            "value": "LTM 014",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          }
+        },
+        {
+          "label": "GEF",
+          "reading": {
+            "raw": "0017",
+            "value": "0017",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "origin": "corner",
+          "note": {
+            "raw": "Check",
+            "value": "Check",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          },
+          "kind": "check",
+          "date": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          },
+          "time": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          },
+          "time_to": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          },
+          "time_role": "unknown",
+          "stop_index": null
+        },
+        {
+          "origin": "body",
+          "note": {
+            "raw": "Zagruzka 06:00",
+            "value": "Zagruzka 06:00",
+            "page": 1,
+            "source": "printed",
+            "quality": "clear"
+          },
+          "kind": "zagruzka",
+          "date": {
+            "raw": "2026-12-17",
+            "value": "2026-12-17",
+            "page": 1,
+            "source": "printed",
+            "quality": "clear"
+          },
+          "time": {
+            "raw": "06:00",
+            "value": "06:00",
+            "page": 1,
+            "source": "printed",
+            "quality": "clear"
+          },
+          "time_to": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          },
+          "time_role": "appointment",
+          "stop_index": null
+        }
+      ],
+      "pages": [
+        1
+      ],
+      "order_ref": {
+        "raw": null,
+        "value": null,
+        "page": null,
+        "source": "unknown",
+        "quality": "missing"
+      },
+      "route": {
+        "raw": "CAP007",
+        "value": "CAP007",
+        "page": 1,
+        "source": "mixed",
+        "quality": "clear"
+      },
+      "truck": {
+        "raw": "LTM 014",
+        "value": "LTM 014",
+        "page": 1,
+        "source": "handwritten",
+        "quality": "clear"
+      },
+      "trailer": {
+        "raw": null,
+        "value": null,
+        "page": null,
+        "source": "unknown",
+        "quality": "missing"
+      },
+      "references": [],
+      "stops": [],
+      "notes": []
+    },
+    {
+      "template": "UNKNOWN",
+      "header_codes": [
+        {
+          "label": "LTM",
+          "reading": {
+            "raw": "LTM115",
+            "value": "LTM115",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          }
+        },
+        {
+          "label": "GEF(1)",
+          "reading": {
+            "raw": "T04",
+            "value": "T04",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          }
+        },
+        {
+          "label": "GEF(2)",
+          "reading": {
+            "raw": "T05",
+            "value": "T05",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "origin": "corner",
+          "note": {
+            "raw": "Загрузка + Доставка",
+            "value": "Загрузка + Доставка",
+            "page": 1,
+            "source": "handwritten",
+            "quality": "clear"
+          },
+          "kind": "unknown",
+          "date": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          },
+          "time": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          },
+          "time_to": {
+            "raw": null,
+            "value": null,
+            "page": null,
+            "source": "unknown",
+            "quality": "missing"
+          },
+          "time_role": "unknown",
+          "stop_index": null
+        }
+      ],
+      "pages": [
+        1
+      ],
+      "order_ref": {
+        "raw": null,
+        "value": null,
+        "page": null,
+        "source": "unknown",
+        "quality": "missing"
+      },
+      "route": {
+        "raw": "DKV103",
+        "value": "DKV103",
+        "page": 1,
+        "source": "mixed",
+        "quality": "clear"
+      },
+      "truck": {
+        "raw": "LTM115",
+        "value": "LTM115",
+        "page": 1,
+        "source": "handwritten",
+        "quality": "clear"
+      },
+      "trailer": {
+        "raw": null,
+        "value": null,
+        "page": null,
+        "source": "unknown",
+        "quality": "missing"
+      },
+      "references": [],
+      "stops": [],
+      "notes": []
+    }
+  ],
+  "unassigned_notes": [],
+  "unassigned_pages": []
+}

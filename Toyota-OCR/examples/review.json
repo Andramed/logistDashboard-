@@ -1,0 +1,364 @@
+{
+  "id": "demo-001",
+  "status": "review",
+  "revision": 3,
+  "page_count": 1,
+  "mode": "demo",
+  "extraction": {
+    "orders": [
+      {
+        "template": "UNKNOWN",
+        "header_codes": [],
+        "actions": [],
+        "pages": [
+          1
+        ],
+        "order_ref": {
+          "raw": "DEMO-00071",
+          "value": "DEMO-00071",
+          "page": 1,
+          "source": "printed",
+          "quality": "clear"
+        },
+        "route": {
+          "raw": "LINE-X1",
+          "value": "LINE-X1",
+          "page": 1,
+          "source": "printed",
+          "quality": "clear"
+        },
+        "truck": {
+          "raw": "DEMO-T01",
+          "value": "DEMO-T01",
+          "page": 1,
+          "source": "printed",
+          "quality": "clear"
+        },
+        "trailer": {
+          "raw": "DEMO-R01",
+          "value": "DEMO-R01",
+          "page": 1,
+          "source": "printed",
+          "quality": "clear"
+        },
+        "references": [],
+        "stops": [
+          {
+            "kind": "loading",
+            "site": {
+              "raw": "North Demo Hub",
+              "value": "North Demo Hub",
+              "page": 1,
+              "source": "printed",
+              "quality": "clear"
+            },
+            "date": {
+              "raw": "2026-12-17",
+              "value": "2026-12-17",
+              "page": 1,
+              "source": "printed",
+              "quality": "clear"
+            },
+            "time_from": {
+              "raw": "23:40",
+              "value": "23:40",
+              "page": 1,
+              "source": "printed",
+              "quality": "clear"
+            },
+            "time_to": {
+              "raw": null,
+              "value": null,
+              "page": null,
+              "source": "unknown",
+              "quality": "missing"
+            }
+          },
+          {
+            "kind": "unloading",
+            "site": {
+              "raw": "East Demo Site",
+              "value": "East Demo Site",
+              "page": 1,
+              "source": "printed",
+              "quality": "clear"
+            },
+            "date": {
+              "raw": "2026-12-18",
+              "value": "2026-12-18",
+              "page": 1,
+              "source": "printed",
+              "quality": "clear"
+            },
+            "time_from": {
+              "raw": "03:15",
+              "value": "03:15",
+              "page": 1,
+              "source": "printed",
+              "quality": "clear"
+            },
+            "time_to": {
+              "raw": null,
+              "value": null,
+              "page": null,
+              "source": "unknown",
+              "quality": "missing"
+            }
+          }
+        ],
+        "notes": [
+          {
+            "raw": "Check the trailer seal.",
+            "value": "Check the trailer seal.",
+            "page": 1,
+            "source": "printed",
+            "quality": "clear"
+          }
+        ]
+      },
+      {
+        "template": "UNKNOWN",
+        "header_codes": [],
+        "actions": [],
+        "pages": [
+          1
+        ],
+        "order_ref": {
+          "raw": "DEMO-00072",
+          "value": "DEMO-00072",
+          "page": 1,
+          "source": "printed",
+          "quality": "clear"
+        },
+        "route": {
+          "raw": "LINE-X2",
+          "value": "LINE-X2",
+          "page": 1,
+          "source": "printed",
+          "quality": "clear"
+        },
+        "truck": {
+          "raw": "DEMO-T02",
+          "value": "DEMO-T02",
+          "page": 1,
+          "source": "printed",
+          "quality": "clear"
+        },
+        "trailer": {
+          "raw": "DEMO-R02",
+          "value": "DEMO-R02",
+          "page": 1,
+          "source": "printed",
+          "quality": "clear"
+        },
+        "references": [],
+        "stops": [
+          {
+            "kind": "loading",
+            "site": {
+              "raw": "West Demo Hub",
+              "value": "West Demo Hub",
+              "page": 1,
+              "source": "printed",
+              "quality": "clear"
+            },
+            "date": {
+              "raw": "2026-12-18",
+              "value": "2026-12-18",
+              "page": 1,
+              "source": "printed",
+              "quality": "clear"
+            },
+            "time_from": {
+              "raw": "04:10",
+              "value": "04:10",
+              "page": 1,
+              "source": "printed",
+              "quality": "clear"
+            },
+            "time_to": {
+              "raw": null,
+              "value": null,
+              "page": null,
+              "source": "unknown",
+              "quality": "missing"
+            }
+          },
+          {
+            "kind": "unloading",
+            "site": {
+              "raw": "South Demo Site",
+              "value": "South Demo Site",
+              "page": 1,
+              "source": "printed",
+              "quality": "clear"
+            },
+            "date": {
+              "raw": "2026-12-18",
+              "value": "2026-12-18",
+              "page": 1,
+              "source": "printed",
+              "quality": "clear"
+            },
+            "time_from": {
+              "raw": "07:30",
+              "value": "07:30",
+              "page": 1,
+              "source": "printed",
+              "quality": "clear"
+            },
+            "time_to": {
+              "raw": null,
+              "value": null,
+              "page": null,
+              "source": "unknown",
+              "quality": "missing"
+            }
+          }
+        ],
+        "notes": [
+          {
+            "raw": "Позвонить перед выездом. Ворота 0?",
+            "value": null,
+            "page": 1,
+            "source": "handwritten",
+            "quality": "uncertain"
+          }
+        ]
+      }
+    ],
+    "unassigned_notes": [],
+    "unassigned_pages": []
+  },
+  "draft": {
+    "orders": [
+      {
+        "decision": "pending",
+        "template": "UNKNOWN",
+        "header_codes": [],
+        "actions": [],
+        "pages": [
+          1
+        ],
+        "order_ref": "DEMO-00071",
+        "route": "LINE-X1",
+        "truck": "DEMO-T01",
+        "trailer": "DEMO-R01",
+        "references": [],
+        "stops": [
+          {
+            "kind": "loading",
+            "site": "North Demo Hub",
+            "date": "2026-12-17",
+            "time_from": "23:40",
+            "time_to": null
+          },
+          {
+            "kind": "unloading",
+            "site": "East Demo Site",
+            "date": "2026-12-18",
+            "time_from": "03:15",
+            "time_to": null
+          }
+        ],
+        "notes": [
+          "Check the trailer seal."
+        ]
+      },
+      {
+        "decision": "pending",
+        "template": "UNKNOWN",
+        "header_codes": [],
+        "actions": [],
+        "pages": [
+          1
+        ],
+        "order_ref": "DEMO-00072",
+        "route": "LINE-X2",
+        "truck": "DEMO-T02",
+        "trailer": "DEMO-R02",
+        "references": [],
+        "stops": [
+          {
+            "kind": "loading",
+            "site": "West Demo Hub",
+            "date": "2026-12-18",
+            "time_from": "04:10",
+            "time_to": null
+          },
+          {
+            "kind": "unloading",
+            "site": "South Demo Site",
+            "date": "2026-12-18",
+            "time_from": "07:30",
+            "time_to": null
+          }
+        ],
+        "notes": [
+          null
+        ]
+      }
+    ],
+    "unassigned_notes": [],
+    "unassigned_pages": []
+  },
+  "issues": [
+    {
+      "path": "/orders",
+      "code": "EMPTY_SELECTION",
+      "level": "block",
+      "message": "Selectează cel puțin o comandă pentru import."
+    },
+    {
+      "path": "/orders/0/decision",
+      "code": "PENDING",
+      "level": "block",
+      "message": "Alege Include sau Exclude."
+    },
+    {
+      "path": "/orders/1/decision",
+      "code": "PENDING",
+      "level": "block",
+      "message": "Alege Include sau Exclude."
+    },
+    {
+      "path": "/extraction/orders/1/notes/0",
+      "code": "CHECK_SOURCE",
+      "level": "review",
+      "message": "Compară textul inițial cu documentul. Nu ghici valorile lipsă."
+    }
+  ],
+  "error_code": null,
+  "usage": null,
+  "saved_ids": [],
+  "operations": [
+    {
+      "order_index": 0,
+      "company": null,
+      "fleet_number": null,
+      "line_number": "LINE-X1",
+      "trailers": [],
+      "current_trailer": null,
+      "next_trailer": null,
+      "tour_trailer": null,
+      "priority_source": "review",
+      "suppressed_action_indices": [],
+      "stop_times_suppressed": false,
+      "stages": []
+    },
+    {
+      "order_index": 1,
+      "company": null,
+      "fleet_number": null,
+      "line_number": "LINE-X2",
+      "trailers": [],
+      "current_trailer": null,
+      "next_trailer": null,
+      "tour_trailer": null,
+      "priority_source": "review",
+      "suppressed_action_indices": [],
+      "stop_times_suppressed": false,
+      "stages": []
+    }
+  ]
+}

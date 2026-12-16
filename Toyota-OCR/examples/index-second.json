@@ -1,0 +1,50 @@
+[
+  {
+    "page": 1,
+    "template": "DAS1_LESQUIN",
+    "lines": 25,
+    "status": "review"
+  },
+  {
+    "page": 2,
+    "template": "CAP10_TRADISA",
+    "lines": 22,
+    "status": "review"
+  },
+  {
+    "page": 3,
+    "template": "CAP10_TRADISA",
+    "lines": 24,
+    "status": "review"
+  },
+  {
+    "page": 4,
+    "template": "CAP10_TRADISA",
+    "lines": 25,
+    "status": "review"
+  },
+  {
+    "page": 5,
+    "template": "CAP10_TRADISA",
+    "lines": 24,
+    "status": "review"
+  },
+  {
+    "page": 6,
+    "template": "DDP30_ONCD",
+    "lines": 22,
+    "status": "review"
+  },
+  {
+    "page": 7,
+    "template": "DDP30_ONCD",
+    "lines": 28,
+    "status": "review"
+  },
+  {
+    "page": 8,
+    "template": "DDP30_ONCD",
+    "lines": 28,
+    "status": "review"
+  }
+]

@@ -1,0 +1,127 @@
+# Transport Control Center · Toyota / Import OCR (T02)
+
+Folosește Python 3.12 sau 3.13 și Node.js 24. Din Toyota-OCR, în PowerShell:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+npm --prefix web ci
+.\.venv\Scripts\python.exe -B check_start.py
+$env:TOYOTA_OCR_DATA = "$PWD\data"
+.\.venv\Scripts\python.exe -B mock_server.py
+```
+
+În Linux folosește `python -m venv .venv`, înlocuiește executabilul Python cu `.venv/bin/python` și setează `export TOYOTA_OCR_DATA="$PWD/data"` înainte de pornire.
+
+În al doilea terminal, din Toyota-OCR:
+
+```sh
+cd web
+npm run dev
+```
+
+Deschide http://127.0.0.1:5173/toyota/import și apasă „Folosește PDF-ul de test” sau trage examples/Toyota-DEMO.pdf în pagină. Verifică planul și apasă „Începe recunoașterea”. Rezultatul simulat conține două fișe pe o pagină. Nu se apelează servicii AI. Panoul de buget se deschide din săgeata de lângă „Buget zilnic”.
+
+Serverul Demo păstrează un singur import în memorie. Pentru o probă nouă, repornește mock_server.py și deschide o filă nouă sau elimină fișierul cu ×. Reîncărcarea în aceeași filă reia citirea prin GET. Editarea și confirmarea aparțin T03 și T04.
+
+În web, rulează `npm run typecheck`, `npm run build` și `npm test`. Dacă lipsește Chromium din /usr/bin/chromium, instalează-l pentru Playwright cu `npx playwright install chromium`. Testele pornesc instanțe separate pe 5174 și 8766. Pentru dezvoltare folosește Vite cu proxy, deoarece fișierele statice din dist nu includ serverul Python.
+
+---
+
+# Toyota OCR · kit pentru Codex
+
+Citește mai întâi **Toyota-OCR-Specificatii.md**. Secțiunea 2 conține instrucțiunea FE. Secțiunea 4 descrie serviciul BE. Codul este un pilot local pentru verificarea contractului dintre ele. Niciun pas offline nu necesită cheie OpenAI.
+
+## Proba Toyota 0.4
+
+După instalarea bibliotecilor, rulează `python pilot.py toyota` pentru cele patru cazuri sintetice. Deschide `examples/toyota-review.json` pentru rezultatul complet sau `examples/toyota-actions.json` pentru datele de intrare. Nu este necesară nicio conexiune externă. Cazurile sunt independente de PDF-ul fictiv folosit de server.
+
+- LTM 112 · DKV509 · GEF 0071 · Dostavka → încărcat, spre punctul de încărcare TMMF.
+- LTM 113 · DDV104 · Zagruzka → gol, urmează încărcarea.
+- LTM 014 · CAP007 · Check → etapa camionului trebuie stabilită. Nota de jos „Zagruzka 06:00” este anulată.
+- LTM 115 · DKV103 · Zagruzka + Dostavka → două etape în aceeași fișă. GEF 1 este remorca actuală, GEF 2 este următoarea.
+
+Modifică datele în ciornă. Serverul recalculează `operations` după salvare. Testele acoperă ghidajul pentru operator, fără localizare GPS ori confirmarea activității reale în trafic.
+
+## Cum se reproduce demonstrația
+
+Folosește Python 3.12 într-un mediu virtual. Din folderul dezarhivat, pe Windows, cu Python disponibil ca `py`, rulează următoarele comenzi. Instalarea bibliotecilor poate necesita internet.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest -v
+.\.venv\Scripts\python.exe pilot.py demo
+.\.venv\Scripts\python.exe mock_server.py
+```
+
+Dacă există deja un mediu Python cu pydantic și pypdf din requirements.txt, se poate rula direct `python -m unittest -v`, urmat de `python mock_server.py`. Pentru verificarea locală a formatului și a numărului de pagini folosește `python pilot.py inspect document.pdf`. Închide serverul cu Ctrl+C. Inginerul FE poate configura un proxy local de pe portul 5173 pentru /api către http://127.0.0.1:8765, cu changeOrigin activat. Serverul ascultă exclusiv pe loopback. Nu îl publica.
+
+### Test HTTP
+
+1. Citește `GET http://127.0.0.1:8765/api/v1/toyota/settings`.
+2. Trimite octeții din `examples/Toyota-DEMO.pdf` ca application/pdf prin POST /api/v1/toyota/imports. Păstrează id din răspuns.
+3. La calea /api/v1/toyota/imports/{id} adaugă /recognize și trimite prin POST conținutul din `examples/start.json` ca application/json.
+4. După aproximativ o secundă citește prin GET importul fără sufix. Exemplul `examples/review.json` are un ID fix, iar serverul generează un ID nou.
+5. Folosește PUT /draft cu `examples/update.json`, apoi POST /confirm cu `examples/confirm.json`. Rezultatul simulat are două ID-uri. Toate căile sunt relative la importul creat.
+6. Repetă exact confirmarea și verifică ID-urile. Repornește serverul pentru o sesiune nouă. Fișierul de test nu trebuie redenumit în interiorul pachetului sau modificat.
+
+`export.py` regenerează contractul și exemplele simulate din modelele Python. `examples/handwriting-test.json` este un caz separat, fictiv, pentru coduri mixte și un ETA fără dată. `examples/index-local.json` conține pentru documentul analizat doar numerele de pagină, tipurile propuse, numărul liniilor și starea. Nu conține copii ale scanărilor sau textul OCR.
+
+## OCR local pe Windows
+
+Sursa C# folosește API-urile OCR incluse în Windows 10/11 pe 64 de biți și compilatorul .NET Framework. Este necesar ca limba OCR utilizată să fie instalată. Din folderul pachetului, în PowerShell, execută o singură dată comanda de compilare, apoi cele două teste.
+
+```powershell
+.\build-local.cmd
+.\ToyotaLocal.exe .\examples\Toyota-DEMO.pdf .\citire-en.json en-US
+.\ToyotaLocal.exe .\examples\Toyota-DEMO.pdf .\citire-ru.json ru
+.\.venv\Scripts\python.exe classify.py .\citire-en.json
+```
+
+Pentru documente proprii se înlocuiesc calea PDF și numele fișierului rezultat. Instrumentul nu suprascrie rezultate existente. Alege un director privat pentru JSON-ul OCR. Acesta poate conține toate datele vizibile, inclusiv contacte. Nu îl publica, nu îl include în git și nu îl trimite către proiectul cu partajare. Coordonatele x și y sunt normalizate și indică începutul liniei. Rezultatul furnizează text brut pentru verificare. Clasificatorul caută ancore de formular, așa că exemplul fictiv generic va returna UNKNOWN. Pentru comparația cu cele 26 de pagini folosește index-local.json.
+
+## Verificarea setului 2 pe calculator
+
+`examples/index-second.json` conține rezultatul clasificării pentru 8 pagini. Pentru a testa și interpretarea notelor reale, păstrează separat copia privată a PDF-ului și fișierul de verificare JSON. Pentru fișiere aflate în directorul părinte, rulează din directorul pilotului comanda de mai jos. În PowerShell înlocuiește calea PDF cu numele scanării.
+
+```powershell
+.\.venv\Scripts\python.exe pilot.py review ..\document.pdf ..\Toyota-OCR-Setul-2.json
+```
+
+Fișierul JSON este o ciornă Job în modul local_review. Poate fi folosit și direct ca răspuns în testele FE private. Include antete, note și puncte selectate pentru verificare. Originalul rămâne sursa completă. Comanda verifică PDF-ul, acoperirea paginilor și schema, apoi recalculează `operations` din ciornă. Nu compară pixelii sau identitatea PDF-ului cu transcrierea. Folosește numai perechea corectă de fișiere. Acceptă și o extragere brută conform contractului. Nu apelează API-ul, nu modifică PDF-ul, nu salvează în baza de date și nu pornește alerte. Rezultatul afișat conține date operaționale.
+
+## Buget și planificare · offline
+
+Rulează `python mock_server.py` și deschide [panoul de buget](http://127.0.0.1:8765/). Acesta se actualizează la 30 de secunde. Pentru verificări în terminal folosește comenzile de mai jos în mediul virtual.
+
+```powershell
+python pilot.py budget
+python pilot.py plan examples/ocr.json
+python pilot.py plan ../Toyota-OCR-Setul-2.json
+```
+
+Ultima comandă presupune că ai pus ciorna reală separat, în directorul părinte. Comanda plan citește o extragere structurată sau un Job local. Evaluează citirea inițială și nu transmite date. Categoriile sunt local, mini, full și review. Proba pentru PDF-ul sintetic cu două comenzi pe o pagină alege GPT-5.4.
+
+- În `budget.json` profilul `build` are 250.000 de tokeni pentru grupa advanced și 2.500.000 pentru standard. Pilotul alocă 80% și oprește generarea peste 200.000, respectiv 2.000.000. Poți reduce `toyota_percent`, seta `profile` la `off` sau micșora `max_request_tokens` față de 24.000.
+- `python pilot.py external-usage advanced 12000` este un exemplu de actualizare locală. Folosește cifra reală de azi din afara pilotului. Pentru mini alege `standard`. Valoarea este un total pe zi UTC și se păstrează cea mai mare raportare. Nu include încă o dată consumul înregistrat deja de pilot.
+- Registrul SQLite se află în `~/.toyota-ocr/tokens.sqlite3`. Opțional, definește un director permanent prin `TOYOTA_OCR_DATA` pentru toate procesele, înainte de prima utilizare. Nu șterge registrul și nu schimba directorul în timpul zilei. Altfel, consumul cunoscut local poate deveni incomplet.
+- `DAILY_LIMIT`, `REQUEST_LIMIT` sau `UTC_RESET_NEAR` opresc cererea. Pentru `USAGE_UNKNOWN`, `CHECK_USAGE_BEFORE_RETRY` sau erori de transport verifică panoul și [Usage](https://platform.openai.com/usage). Nu repeta automat cererea. Când registrul nu poate fi deschis, apelurile rămân blocate.
+- Acest registru nu este sincronizat cu OpenAI. Cele două limite locale nu garantează cost zero. Pentru consum API zero folosește numai funcțiile offline.
+
+## Test API opțional, cu posibil cost
+
+Verifică local cu `python pilot.py api-status`. Câmpurile has_key și has_project arată doar prezența variabilelor de mediu. Dacă dorești să introduci datele exclusiv pentru o singură probă, folosește într-un terminal interactiv `python pilot.py openai-test --prompt --accept-possible-cost`. Introdu întâi ID-ul proiectului și apoi cheia, ambele cu afișarea oprită. Evită trimiterea cheii în chat sau direct în linia de comandă.
+
+Această comandă rulează separat de serverul simulat. Pentru exemplul fictiv face o cerere de numărare și cel mult o cerere de generare. Ambele trimit PDF-ul de test către OpenAI. Calculul bugetului este local și nu verifică automat cota disponibilă a contului. Folosește numai după verificările din secțiunea 5. În lipsa opțiunii `--prompt`, cheia și ID-ul proiectului de test se livrează procesului prin variabilele de mediu `OPENAI_API_KEY` și `OPENAI_PROJECT_ID`, printr-un manager de secrete sau prin mediul de rulare de pe backend. Nu le scrie în cod. Comanda explicită este `python pilot.py openai-test --accept-possible-cost`. Nu se execută în testele automate. Pentru cost zero rămâi la comenzile locale.
+
+## Fișiere importante
+
+- `contract/openapi.json` descrie cele nouă rute API, inclusiv bugetul și planul.
+- `contract/recognition.schema.json` este schema de recunoaștere trimisă prin text.format.
+- `prompt.txt` definește cum vor fi citite paginile, notele și câmpurile.
+- `domain.py` definește modelele și regulile verificabile local.
+- `toyota_rules.py` interpretează compania, numărul de bord, linia, numerele GEF și acțiunile din antet.
+- `routing.py` alege modelul. `budget.py` verifică plafoanele și rezervările. `budget_panel.py` afișează contoarele.
+- `test_pilot.py`, `test_toyota.py`, `test_priority.py` și `test_budget.py` conțin împreună 66 de teste, inclusiv schimbul real de cereri HTTP între client și serverul local.
+- `ToyotaLocal.cs` și `classify.py` sunt instrumente locale separate. În acest pilot, rezultatele lor nu se trimit automat la server sau la OpenAI.

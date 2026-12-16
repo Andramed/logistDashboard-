@@ -1,0 +1,23 @@
+{
+  "basis": "original_ocr",
+  "external_call": false,
+  "items": [
+    {
+      "pages": [
+        1
+      ],
+      "order_indices": [
+        0,
+        1
+      ],
+      "tier": "full",
+      "model": "gpt-5.4-2026-03-05",
+      "group": "advanced",
+      "max_output_tokens": 8000,
+      "reasons": [
+        "SHARED_PAGE",
+        "TEMPLATE_OR_LINE"
+      ]
+    }
+  ]
+}

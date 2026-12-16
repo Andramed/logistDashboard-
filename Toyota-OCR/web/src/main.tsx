@@ -1,0 +1,401 @@
+import "@fontsource-variable/inter";
+import { useState, useEffect, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Truck,
+  Moon,
+  Upload,
+  FileText,
+  ShieldCheck,
+  FlaskConical,
+  ScanLine,
+  Check,
+  ArrowRight,
+  X,
+  LoaderCircle,
+  FileCheck2,
+} from "lucide-react";
+import { api, ToyotaError, waitForReview } from "./api/toyota";
+import type { Job, Settings, Plan, Snapshot } from "./api/contract";
+import { Budget, fmt } from "./Budget";
+import "./style.css";
+
+const sample = "Toyota-DEMO.pdf";
+const key = "toyota.demo";
+type Source = { name: string; size: number; id: string };
+function allowed(s: Settings) {
+  return (
+    s.mode === "demo" && s.external_processing === false && !s.may_incur_cost
+  );
+}
+const blocked =
+  "Import blocat. Sunt permise doar simulările Demo fără procesare externă.";
+const reasons: Record<string, string> = {
+  SHARED_PAGE: "Pagină comună",
+  TEMPLATE_OR_LINE: "Șablon sau linie",
+};
+function Results({ job }: { job: Job }) {
+  const orders = job.draft?.orders ?? [];
+  return (
+    <>
+      <h2>
+        <FileCheck2 />
+        {orders.length} fișe · {pages(job)}
+      </h2>
+      {orders.map((order, i) => {
+        const op = job.operations.find((o) => o.order_index === i);
+        return (
+          <article key={i}>
+            <b>
+              Fișa {i + 1} · {order.order_ref || "Nespecificat"}
+            </b>
+            <div className="fields">
+              {Object.entries({
+                Camion: op?.fleet_number || order.truck,
+                Linie: op?.line_number || order.route,
+                Remorcă:
+                  op?.tour_trailer || op?.current_trailer || order.trailer,
+                Pagini: order.pages.join(", "),
+              }).map(([k, v]) => (
+                <div key={k}>
+                  <small>{k}</small>
+                  {v || "Nespecificat"}
+                </div>
+              ))}
+            </div>
+          </article>
+        );
+      })}
+    </>
+  );
+}
+function pages(job: Job) {
+  return job.page_count === 1 ? "1 pagină" : job.page_count + " pagini";
+}
+function App() {
+  const [settings, setSettings] = useState<Settings>();
+  const [budget, setBudget] = useState<Snapshot | null>();
+  const [source, setSource] = useState<Source>();
+  const [job, setJob] = useState<Job>();
+  const [plan, setPlan] = useState<Plan>();
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [drag, setDrag] = useState(false);
+  const [time, setTime] = useState(new Date());
+  const input = useRef<HTMLInputElement>(null);
+  const lock = useRef(false);
+  const life = useRef(new AbortController());
+  const signal = life.current.signal;
+  const enabled = settings && allowed(settings);
+  async function refresh() {
+    try {
+      setBudget(
+        await api.budget(AbortSignal.any([signal, AbortSignal.timeout(6000)])),
+      );
+    } catch {
+      if (!signal.aborted) setBudget(null);
+    }
+  }
+  async function configure() {
+    const s = await api.settings(signal);
+    setSettings(s);
+    if (!allowed(s)) throw Error(blocked);
+    return s;
+  }
+  async function run(label: string, action: () => Promise<void>) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(label);
+    setError("");
+    try {
+      await action();
+    } catch (e) {
+      if (!signal.aborted)
+        setError(
+          e instanceof ToyotaError
+            ? e.message
+            : e instanceof TypeError
+              ? "Conexiune întreruptă. Verifică serverul Demo."
+              : (e as Error).message,
+        );
+    } finally {
+      lock.current = false;
+      setBusy("");
+    }
+  }
+  async function show(j: Job) {
+    if (j.mode !== "demo") throw Error(blocked);
+    setJob(j);
+    if (j.status === "uploaded") {
+      const p = await api.plan(j.id, signal);
+      if (p.external_call) throw Error(blocked);
+      setPlan(p);
+    } else if (j.status === "processing") {
+      setBusy("Recunoaștere simulată…");
+      await show(await waitForReview(api, j, signal));
+    } else if (j.status === "failed")
+      throw Error("Recunoașterea a eșuat. " + (j.error_code ?? ""));
+    else void refresh();
+  }
+  function restore() {
+    void run("Verificare…", async () => {
+      await configure();
+      const saved = sessionStorage.getItem(key);
+      if (saved) {
+        const src: Source = JSON.parse(saved);
+        setSource(src);
+        await show(await api.job(src.id, signal));
+      }
+    });
+  }
+  useEffect(() => {
+    restore();
+    void refresh();
+    const timer = setInterval(() => {
+      setTime(new Date());
+      void refresh();
+    }, 30000);
+    const stop = () => life.current.abort();
+    const resume = (event: PageTransitionEvent) => {
+      if (event.persisted) location.reload();
+    };
+    window.addEventListener("pagehide", stop);
+    window.addEventListener("pageshow", resume);
+    return () => {
+      stop();
+      clearInterval(timer);
+      window.removeEventListener("pagehide", stop);
+      window.removeEventListener("pageshow", resume);
+    };
+  }, []);
+  function select(file?: File) {
+    if (!enabled || source) return;
+    void run("Verificare PDF…", async () => {
+      const s = await configure();
+      const pdf =
+        file ??
+        new File(
+          [await (await fetch("/" + sample, { signal })).blob()],
+          sample,
+          { type: "application/pdf" },
+        );
+      if (pdf.size > s.max_bytes)
+        throw Error("Fișierul depășește limita permisă.");
+      const j = await api.uploadDemo(pdf, signal);
+      const src = { name: pdf.name, size: pdf.size, id: j.id };
+      setSource(src);
+      sessionStorage.setItem(key, JSON.stringify(src));
+      await show(j);
+    });
+  }
+  useEffect(() => {
+    const over = (e: DragEvent) => {
+      e.preventDefault();
+      setDrag(true);
+    };
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) setDrag(false);
+    };
+    const drop = (e: DragEvent) => {
+      e.preventDefault();
+      setDrag(false);
+      if (e.dataTransfer?.files.length) select(e.dataTransfer.files[0]);
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  });
+  const done = job?.status === "review" || job?.status === "confirmed";
+  const step = done ? 2 : source ? 1 : 0;
+  return (
+    <>
+      <header>
+        <nav>
+          <i>
+            <Truck />
+          </i>
+          Transport Control Center
+          <span className="clock">
+            <Moon />
+            {time.toLocaleTimeString("ro-RO", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </span>
+        </nav>
+      </header>
+      <main>
+        <div className="title">
+          <h1>
+            Toyota <em>/</em> Import OCR
+          </h1>
+          <label>
+            <FlaskConical />
+            {settings && !enabled ? "Mod blocat" : "Demo · date temporare"}
+          </label>
+        </div>
+        <p>Importă documentele de transport și verifică fișele extrase.</p>
+        <div className="layout">
+          <section>
+            <div className="steps">
+              {["Import PDF", "Recunoaștere", "Rezultate"].map((t, i) => (
+                <div key={t} className={i <= step ? "active" : ""}>
+                  <i>{i < step ? <Check /> : i + 1}</i>
+                  {t}
+                </div>
+              ))}
+            </div>
+            {source ? (
+              <>
+                <div className="file">
+                  <FileText />
+                  <div>
+                    {source.name}
+                    <small>
+                      {(source.size / 1024).toFixed(1)} KiB{" "}
+                      {job && " · " + pages(job)}
+                    </small>
+                  </div>
+                  <button
+                    disabled={!!busy}
+                    aria-label="Elimină fișierul"
+                    onClick={() => {
+                      sessionStorage.removeItem(key);
+                      setSource(undefined);
+                      setJob(undefined);
+                      setPlan(undefined);
+                      setError("");
+                    }}
+                  >
+                    <X />
+                  </button>
+                </div>
+                {done && <Results job={job} />}
+                {job?.status === "uploaded" && plan && !error && (
+                  <>
+                    <h2>
+                      <ScanLine />
+                      Plan de recunoaștere
+                    </h2>
+                    {plan.items.map((item, i) => (
+                      <article key={i}>
+                        <b>
+                          Pagini · {item.pages.join(", ")} —{" "}
+                          {item.model ?? "Local"}
+                        </b>
+                        <p>
+                          {item.reasons.map((r) => reasons[r] ?? r).join(" · ")}
+                        </p>
+                        Intrare · Se calculează la cerere
+                        <br />
+                        Limită răspuns · {fmt(item.max_output_tokens)} tokeni
+                      </article>
+                    ))}
+                    <button
+                      className="primary"
+                      disabled={!!busy || !enabled}
+                      onClick={() =>
+                        run("Se pornește…", async () => {
+                          await configure();
+                          await show(
+                            await api.recognizeDemo(
+                              job.id,
+                              job.revision,
+                              signal,
+                            ),
+                          );
+                        })
+                      }
+                    >
+                      Începe recunoașterea <ArrowRight />
+                    </button>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <div className={"zone " + (drag ? "drag" : "")}>
+                  <div className="paper">
+                    <FileText />
+                    <strong>PDF</strong>
+                  </div>
+                  <h2>Trage PDF-ul aici</h2>
+                  <p>
+                    {settings &&
+                      "PDF · max. " +
+                        settings.max_bytes / 1048576 +
+                        " MiB · " +
+                        settings.max_pages +
+                        " pagini"}
+                  </p>
+                  <input
+                    hidden
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    ref={input}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) select(f);
+                      e.target.value = "";
+                    }}
+                  />
+                  <button
+                    disabled={!enabled || !!busy}
+                    className="primary"
+                    onClick={() => input.current?.click()}
+                  >
+                    <Upload />
+                    Alege PDF
+                  </button>
+                </div>
+                <div className="sample">
+                  <FileText />
+                  <div>
+                    <b>Document demonstrativ</b>
+                    <small>{sample}</small>
+                  </div>
+                  <button
+                    disabled={!enabled || !!busy}
+                    onClick={() => select()}
+                  >
+                    Folosește PDF-ul de test
+                    <ArrowRight />
+                  </button>
+                </div>
+              </>
+            )}
+            {busy && (
+              <p role="status">
+                <LoaderCircle />
+                {busy}
+              </p>
+            )}
+            {error && (
+              <div role="alert">
+                {error}
+                {(source || !enabled) && (
+                  <button onClick={restore}>Reia citirea</button>
+                )}
+              </div>
+            )}
+          </section>
+          <Budget snapshot={budget} />
+        </div>
+        <footer>
+          <ShieldCheck />
+          <div>
+            <b>Simulare locală</b> · Doar PDF-ul de test este acceptat. Datele
+            se pierd la repornirea serverului Demo.
+          </div>
+        </footer>
+      </main>
+    </>
+  );
+}
+if (location.pathname === "/") history.replaceState(null, "", "/toyota/import");
+createRoot(document.getElementById("root")!).render(<App />);

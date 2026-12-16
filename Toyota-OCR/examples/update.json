@@ -1,0 +1,75 @@
+{
+  "revision": 3,
+  "draft": {
+    "orders": [
+      {
+        "decision": "include",
+        "template": "UNKNOWN",
+        "header_codes": [],
+        "actions": [],
+        "pages": [
+          1
+        ],
+        "order_ref": "DEMO-00071",
+        "route": "LINE-X1",
+        "truck": "DEMO-T01",
+        "trailer": "DEMO-R01",
+        "references": [],
+        "stops": [
+          {
+            "kind": "loading",
+            "site": "North Demo Hub",
+            "date": "2026-12-17",
+            "time_from": "23:40",
+            "time_to": null
+          },
+          {
+            "kind": "unloading",
+            "site": "East Demo Site",
+            "date": "2026-12-18",
+            "time_from": "03:15",
+            "time_to": null
+          }
+        ],
+        "notes": [
+          "Check the trailer seal."
+        ]
+      },
+      {
+        "decision": "include",
+        "template": "UNKNOWN",
+        "header_codes": [],
+        "actions": [],
+        "pages": [
+          1
+        ],
+        "order_ref": "DEMO-00072",
+        "route": "LINE-X2",
+        "truck": "DEMO-T02",
+        "trailer": "DEMO-R02",
+        "references": [],
+        "stops": [
+          {
+            "kind": "loading",
+            "site": "West Demo Hub",
+            "date": "2026-12-18",
+            "time_from": "04:10",
+            "time_to": null
+          },
+          {
+            "kind": "unloading",
+            "site": "South Demo Site",
+            "date": "2026-12-18",
+            "time_from": "07:30",
+            "time_to": null
+          }
+        ],
+        "notes": [
+          "Позвонить перед выездом. Numărul porții trebuie confirmat."
+        ]
+      }
+    ],
+    "unassigned_notes": [],
+    "unassigned_pages": []
+  }
+}
