@@ -1416,6 +1416,24 @@
       "Draft": {
         "additionalProperties": false,
         "properties": {
+          "source_orders": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source Orders"
+          },
           "orders": {
             "items": {
               "$ref": "#/components/schemas/OrderDraft"

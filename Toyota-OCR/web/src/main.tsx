@@ -147,7 +147,26 @@ function App() {
       if (saved) {
         const src: Source = JSON.parse(saved);
         setSource(src);
-        await show(await api.job(src.id, signal));
+        let current: Job;
+        try {
+          current = await api.job(src.id, signal);
+        } catch (e) {
+          if (!(
+            e instanceof ToyotaError &&
+            e.status === 404 &&
+            e.problem.code === "NOT_FOUND"
+          ))
+            throw e;
+          sessionStorage.removeItem(key);
+          setSource(undefined);
+          setJob(undefined);
+          setPlan(undefined);
+          setError(
+            "Importul anterior lipsește din baza locală. Alege din nou PDF-ul de test.",
+          );
+          return;
+        }
+        await show(current);
       }
     });
   }
@@ -246,7 +265,7 @@ function App() {
           </h1>
           <label>
             <FlaskConical />
-            {settings && !enabled ? "Mod blocat" : "Demo · date temporare"}
+            {settings && !enabled ? "Mod blocat" : "Demo · date fictive"}
           </label>
         </div>
         <p>Importă documentele de transport și verifică fișele extrase.</p>
@@ -408,8 +427,8 @@ function App() {
         <footer>
           <ShieldCheck />
           <div>
-            <b>Simulare locală</b> · Doar PDF-ul de test este acceptat. Datele
-            se pierd la repornirea serverului Demo.
+            <b>Simulare locală</b> · Doar PDF-ul de test este acceptat. Pentru a
+            redeschide importul salvat local, alege din nou același PDF.
           </div>
         </footer>
       </main>

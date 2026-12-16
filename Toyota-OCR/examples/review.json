@@ -231,6 +231,7 @@
     "unassigned_pages": []
   },
   "draft": {
+    "source_orders": null,
     "orders": [
       {
         "decision": "pending",

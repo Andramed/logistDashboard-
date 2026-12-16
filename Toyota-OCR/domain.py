@@ -94,6 +94,7 @@ class OrderDraft(Model):
     notes: list[str | None]
 
 class Draft(Model):
+    source_orders: list[list[int]] | None = None
     orders: list[OrderDraft]
     unassigned_notes: list[str | None]
     unassigned_pages: list[int]

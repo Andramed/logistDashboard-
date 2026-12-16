@@ -19,11 +19,8 @@ export default defineConfig({
   webServer: [
     {
       cwd: "..",
-      command:
-        python +
-        " -B -c \"from mock_server import Handler, HTTPServer; HTTPServer(('127.0.0.1',8766),Handler).serve_forever()\"",
+      command: python + " -B ui_test_server.py",
       port: 8766,
-      env: { TOYOTA_OCR_DATA: "data/ui-tests" },
     },
     { command: "npm run dev -- --mode e2e", url: "http://127.0.0.1:5174" },
   ],

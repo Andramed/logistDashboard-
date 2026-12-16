@@ -59,6 +59,7 @@ export default function Review({
   const mapKey = "toyota.origins." + job.id + ".";
   const [origins, link] = useState<number[][]>(
     () =>
+      draft.source_orders ??
       JSON.parse(sessionStorage.getItem(mapKey + job.revision) ?? "null") ??
       orders.map((_, i) => [i]),
   );
@@ -210,6 +211,7 @@ export default function Review({
       )
         throw Error("Modul Demo este obligatoriu.");
       const payload = structuredClone(draft);
+      payload.source_orders = origins;
       for (const item of payload.orders)
         item.truck = item.truck?.trim() || null;
       const result = await api.save(job.id, job.revision, payload, s);
@@ -243,9 +245,11 @@ export default function Review({
     if (!keep) {
       setDraft(remote.draft!);
       link(
-        JSON.parse(
-          sessionStorage.getItem(mapKey + remote.revision) ?? "null",
-        ) ?? remote.draft!.orders.map((_, i) => [i]),
+        remote.draft!.source_orders ??
+          JSON.parse(
+            sessionStorage.getItem(mapKey + remote.revision) ?? "null",
+          ) ??
+          remote.draft!.orders.map((_, i) => [i]),
       );
       pick(0);
       go(1);
@@ -348,7 +352,7 @@ export default function Review({
           <ArrowLeft /> Import
         </button>
         <h1>Verificare fișe</h1>
-        <label>Demo · date temporare</label>
+        <label>Demo · date fictive</label>
         <span>
           {orders.length} fișe · {job.page_count}{" "}
           {job.page_count === 1 ? "pagină" : "pagini"} · {checked.length}{" "}

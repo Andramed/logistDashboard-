@@ -20,13 +20,11 @@ test("PDF fals, dublu clic, reluare GET, rezultat și reîncărcare", async ({
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(1440);
-  await page
-    .locator("input")
-    .setInputFiles({
-      name: "Toyota-DEMO.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from("%PDF-1.0 fals"),
-    });
+  await page.locator("input").setInputFiles({
+    name: "Toyota-DEMO.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.0 fals"),
+  });
   await expect(page.getByRole("alert")).toContainText("doar PDF-ul de test");
   expect(uploads).toBe(0);
   await page.getByText(example).click();
@@ -76,4 +74,27 @@ test("procesare externă interzisă", async ({ page }) => {
   await page.goto("/toyota/import");
   await expect(page.getByRole("alert")).toContainText("Import blocat");
   await expect(page.getByText(example)).toBeDisabled();
+});
+
+test("fila cu un import din versiunea veche poate alege din nou PDF-ul", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    sessionStorage.setItem(
+      "toyota.demo",
+      JSON.stringify({
+        id: "demo-vechi",
+        name: "Toyota-DEMO.pdf",
+        size: 4000,
+      }),
+    ),
+  );
+  await page.goto("/toyota/import");
+  await expect(page.getByRole("alert")).toContainText(
+    "Alege din nou PDF-ul de test",
+  );
+  await expect(page.getByText(example)).toBeEnabled();
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("toyota.demo")),
+  ).toBeNull();
 });

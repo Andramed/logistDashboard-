@@ -51,6 +51,14 @@ def demo_api(port):
         settings = json.loads(read_local(port, '/api/v1/toyota/settings'))
     except (ValueError, UnicodeError):
         return False
+    if isinstance(settings, dict) and settings.get('mode') == 'demo':
+        try:
+            storage = json.loads(read_local(port, '/api/v1/toyota/storage'))
+        except ValueError:
+            raise RuntimeError('Rulează backendul Demo vechi. Închide consola veche cu Ctrl+C '
+                               'și pornește din nou PORNESTE.bat pentru versiunea cu SQLite.')
+        if storage != {'storage': 'sqlite'}:
+            return False
     return (isinstance(settings, dict) and settings.get('mode') == 'demo'
             and settings.get('external_processing') is False
             and settings.get('may_incur_cost') is False)
@@ -92,7 +100,7 @@ def main():
     children = []
     try:
         if not backend:
-            children.append(subprocess.Popen([sys.executable, '-B', 'mock_server.py']))
+            children.append(subprocess.Popen([sys.executable, '-B', 'local_server.py']))
         if not frontend:
             children.append(subprocess.Popen(['node', str(vite)], cwd=ROOT / 'web'))
         for _ in range(90 if children else 1):

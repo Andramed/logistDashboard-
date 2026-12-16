@@ -138,7 +138,7 @@ export function Summary({
         <button disabled={busy} onClick={() => edit()}>
           <ArrowLeft /> Înapoi la verificare
         </button>
-        <label>Demo · date temporare</label>
+        <label>Demo · date fictive</label>
       </div>
       <h1>Rezumat import Toyota</h1>
       <p>

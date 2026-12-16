@@ -33,6 +33,7 @@ export interface CodeDraft {
 }
 
 export interface Draft {
+  source_orders?: Array<Array<number>> | null;
   orders: Array<OrderDraft>;
   unassigned_notes: Array<string | null>;
   unassigned_pages: Array<number>;

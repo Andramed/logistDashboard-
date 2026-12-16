@@ -1,4 +1,4 @@
-# Transport Control Center · Toyota / Import OCR (T02 + T03 + T04)
+# Transport Control Center · Toyota / Import OCR (T02 + T03 + T04 + T05)
 
 Folosește Python 3.12 sau 3.13 și Node.js 24. Din Toyota-OCR, în PowerShell:
 
@@ -8,7 +8,7 @@ py -3.12 -m venv .venv
 npm --prefix web ci
 .\.venv\Scripts\python.exe -B check_start.py
 $env:TOYOTA_OCR_DATA = "$PWD\data"
-.\.venv\Scripts\python.exe -B mock_server.py
+.\.venv\Scripts\python.exe -B local_server.py
 ```
 
 În Linux folosește `python -m venv .venv`, înlocuiește executabilul Python cu `.venv/bin/python` și setează `export TOYOTA_OCR_DATA="$PWD/data"` înainte de pornire.
@@ -22,7 +22,7 @@ npm run dev
 
 Deschide http://127.0.0.1:5173/toyota/import și apasă „Folosește PDF-ul de test” sau trage examples/Toyota-DEMO.pdf în pagină. Verifică planul și apasă „Începe recunoașterea”. Rezultatul simulat conține două fișe pe o pagină. Nu se apelează servicii AI. Panoul de buget se deschide din săgeata de lângă „Buget zilnic”.
 
-Serverul Demo păstrează un singur import în memorie. Pentru o probă nouă, repornește mock_server.py și deschide o filă nouă sau elimină fișierul cu ×. Reîncărcarea în aceeași filă reia citirea prin GET. Apasă „Verifică fișele” pentru editare. După salvare și verificarea tuturor deciziilor, deschide „Rezumat” pentru confirmarea Demo. Vezi [pașii de test](../README.md).
+Serviciul local salvează în SQLite. După repornire, selectează din nou PDF-ul de test pentru a redeschide importul. Reîncărcarea în aceeași filă reia citirea prin GET. Apasă „Verifică fișele” pentru editare. După salvare și verificarea tuturor deciziilor, deschide „Rezumat” pentru confirmarea Demo. Vezi [pașii de test](../README.md).
 
 În web, rulează `npm run typecheck`, `npm run build` și `npm test`. Dacă lipsește Chromium din /usr/bin/chromium, instalează-l pentru Playwright cu `npx playwright install chromium`. Testele pornesc instanțe separate pe 5174 și 8766. Pentru dezvoltare folosește Vite cu proxy, deoarece fișierele statice din dist nu includ serverul Python.
 
