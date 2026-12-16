@@ -120,3 +120,94 @@ test("structură, decizii și anularea programului de jos", async ({ page }) => 
   await page.getByRole("button", { name: "Reunește" }).click();
   await expect(page.locator(".sheet")).toHaveCount(2);
 });
+
+test("T04 · blocaje, corectare, acceptare, confirmare unică și reluare", async ({
+  page,
+}) => {
+  await open(page);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const submit = page.getByRole("button", { name: /Confirmă importul/ });
+  const verify = button("Am verificat fișa");
+  const save = async () => {
+    await button("Salvează ciorna").click();
+    await expect(page.getByText(/Ciornă salvată/)).toBeVisible();
+  };
+  await button("Include").click();
+  const point = page.getByLabel("Punct 1", { exact: true });
+  const original = await point.inputValue();
+  await point.fill("");
+  await verify.click();
+  await button("Rezumat").click();
+  await expect(submit).toBeDisabled();
+  await expect(page.getByText(/Salvează ciorna pentru/)).toBeVisible();
+  await button("Înapoi la verificare").click();
+  await page.locator(".sheet").nth(1).click();
+  await button("Exclude").click();
+  await save();
+  await button("Rezumat").click();
+  await expect(submit).toBeDisabled();
+  await page.getByText(/Completează locul operațiunii/).click();
+  await expect(point).toBeFocused();
+  await point.fill(original);
+  await verify.click();
+  await save();
+  await button("Rezumat").click();
+  await page.getByRole("checkbox").check();
+  await expect(submit).toBeDisabled();
+  await page.locator(".orderRow").nth(1).click();
+  await verify.click();
+  await button("Rezumat").click();
+  await expect(submit).toBeDisabled();
+  await page.getByRole("checkbox").check();
+  await expect(submit).toBeEnabled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.screenshot({
+    path: test.info().outputPath("rezumat.png"),
+    fullPage: true,
+  });
+  await page.route(
+    "**/confirm",
+    (r) =>
+      r.fulfill({
+        status: 422,
+        json: { code: "BLOCKED", message: "Verifică deciziile.", issues: [] },
+      }),
+    { times: 1 },
+  );
+  await submit.click();
+  await expect(page.getByRole("alert")).toHaveText("Verifică deciziile.");
+  await expect(page.getByText("Simulare finalizată")).toHaveCount(0);
+  let posts = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/confirm")) posts++;
+  });
+  const response = page.waitForResponse((r) => r.url().endsWith("/confirm"));
+  await submit.dblclick();
+  await expect(page.getByText("Simulare finalizată")).toBeVisible();
+  const first = await response;
+  const result = await first.json();
+  expect(result.saved_ids).toHaveLength(1);
+  expect(posts).toBe(1);
+  const replay = await page.request.post(first.url(), {
+    data: first.request().postDataJSON(),
+  });
+  expect((await replay.json()).saved_ids).toEqual(result.saved_ids);
+  await page.reload();
+  await expect(page.locator(".receipt code")).toHaveText(result.saved_ids);
+  await page.screenshot({
+    path: test.info().outputPath("confirmat.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await expect(page.getByText("Verifică fișele", { exact: true })).toHaveCount(
+    0,
+  );
+});

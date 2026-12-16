@@ -40,6 +40,7 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
     source: Reading | undefined,
     set: (ord: OrderDraft, v: string | null) => void,
     initial = source?.value,
+    path?: string,
   ) {
     const modified =
       initial !== undefined && (value || null) !== (initial || null);
@@ -60,6 +61,7 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
             </small>
           )}
           <input
+            data-field={path}
             aria-label={title}
             placeholder="Nespecificat"
             value={value ?? ""}
@@ -86,11 +88,13 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
     value: T,
     options: Record<T, string>,
     set: (d: OrderDraft, v: T) => void,
+    path?: string,
   ) {
     return (
       <label>
         {name}
         <select
+          data-field={path}
           aria-label={name}
           value={value}
           onChange={(e) => change((d) => set(d, e.target.value as T))}
@@ -122,12 +126,20 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
           a.note,
           src?.note,
           (d, v) => (d.actions[i].note = v),
+          undefined,
+          "actions/" + i + "/note",
         )}
         <div className="pair">
           {select("Zonă", a.origin, zones, (d, v) => (d.actions[i].origin = v))}
-          {select("Acțiune", a.kind, tasks, (d, v) => (d.actions[i].kind = v))}
+          {select(
+            "Acțiune",
+            a.kind,
+            tasks,
+            (d, v) => (d.actions[i].kind = v),
+            "actions/" + i + "/kind",
+          )}
           {(["date", "time", "time_to"] as const).map((k, j) => (
-            <div key={k}>
+            <div key={k} data-field={"actions/" + i + "/" + k}>
               {field(
                 ["Data", "Ora", "Ora finală"][j],
                 a[k],
@@ -141,11 +153,13 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
             a.time_role,
             roles,
             (d, v) => (d.actions[i].time_role = v),
+            "actions/" + i + "/time_role",
           )}
         </div>
         <label>
           Punct asociat
           <select
+            data-field={"actions/" + i + "/stop_index"}
             value={a.stop_index ?? ""}
             onChange={(e) =>
               change(
@@ -168,7 +182,7 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
   }
   function times(i: number) {
     return (["date", "time_from", "time_to"] as const).map((k, j) => (
-      <div key={k}>
+      <div key={k} data-field={"stops/" + i + "/" + k}>
         {field(
           ["Data opririi", "De la", "Până la"][j],
           o.stops[i][k],
@@ -193,6 +207,7 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
         {(Object.keys(decisions) as (keyof typeof decisions)[]).map((k) => (
           <button
             key={k}
+            data-field={k === "include" ? "decision" : undefined}
             aria-pressed={o.decision === k}
             onClick={() => change((d) => (d.decision = k))}
           >
@@ -245,13 +260,23 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
                 ? company + (company && v ? sep : " ") + (v ?? "")
                 : null),
           oldNumber,
+          "truck",
         )}
-        {field("Linie", o.route, r?.route, (d, v) => (d.route = v))}
+        {field(
+          "Linie",
+          o.route,
+          r?.route,
+          (d, v) => (d.route = v),
+          undefined,
+          "route",
+        )}
         {field(
           "Referință comandă",
           o.order_ref,
           r?.order_ref,
           (d, v) => (d.order_ref = v),
+          undefined,
+          "order_ref",
         )}
       </div>
       {coded ? (
@@ -262,11 +287,22 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
           · {trailer(o, op)}
         </b>
       ) : (
-        field("Remorcă", o.trailer, r?.trailer, (d, v) => (d.trailer = v))
+        field(
+          "Remorcă",
+          o.trailer,
+          r?.trailer,
+          (d, v) => (d.trailer = v),
+          undefined,
+          "trailer",
+        )
       )}
       <div className="pair">
         {o.header_codes.map((c, i) => (
-          <div key={i}>
+          <div
+            key={i}
+            data-field={"header_codes/" + i + "/reading"}
+            tabIndex={-1}
+          >
             {field(
               c.label,
               c.reading,
@@ -309,6 +345,8 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
             s.site,
             r?.stops[i]?.site,
             (d, v) => (d.stops[i].site = v),
+            undefined,
+            "stops/" + i + "/site",
           )}
           <div className="pair">
             {select(
@@ -316,6 +354,7 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
               s.kind,
               stopKinds,
               (d, v) => (d.stops[i].kind = v),
+              "stops/" + i + "/kind",
             )}
             {!op?.stop_times_suppressed && times(i)}
           </div>

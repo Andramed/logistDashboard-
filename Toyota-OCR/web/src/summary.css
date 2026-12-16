@@ -1,0 +1,131 @@
+.summary {
+  max-width: 1060px;
+  padding-top: 30px;
+}
+.summaryHead,
+.summaryGrid button,
+.summary h3,
+.summary .consent {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.summaryHead {
+  justify-content: space-between;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+.summary h1 {
+  font-size: clamp(24px, 4vw, 32px);
+}
+.totals,
+.summaryGrid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 14px;
+  margin-top: 24px;
+}
+.totals div,
+.receipt[role="status"] {
+  background: #121f2e;
+  border: 1px solid var(--edge);
+  padding: 18px;
+  border-radius: 14px;
+  color: #b9c9de;
+  font-size: 13px;
+}
+.totals strong {
+  display: block;
+  color: white;
+  font-size: 24px;
+  margin-bottom: 5px;
+}
+.totals div:first-child strong,
+.receipt h2 {
+  color: var(--mint);
+}
+.summaryGrid {
+  grid-template-columns: 1fr 1.15fr;
+  align-items: start;
+}
+.summaryGrid button {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.summaryGrid h2 {
+  margin-bottom: 16px;
+}
+.summary .orderRow,
+.summary .notice {
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  padding: 16px 0;
+  justify-content: space-between;
+  color: #edf4ff;
+}
+.summary .orderRow div:first-child {
+  margin-right: auto;
+  min-width: 0;
+}
+.summary .orderRow div + div {
+  text-align: right;
+}
+.summary .notice span {
+  font-weight: 450;
+  color: #d4deed;
+  line-height: 1.55;
+}
+.summary h3 {
+  color: #ffcb83;
+  font-size: 15px;
+  margin-top: 24px;
+}
+.summary .consent {
+  font-size: 14px;
+  line-height: 1.5;
+  border-radius: 10px;
+  padding: 14px;
+  cursor: pointer;
+}
+.summary input {
+  accent-color: var(--mint);
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+.summary [role="alert"] {
+  color: #ffb49a;
+}
+.summary .primary + small {
+  margin-top: 14px;
+  line-height: 1.6;
+}
+.receipt[role="status"] {
+  margin: 18px 0;
+  background: #112f30;
+  border-color: #246659;
+  display: block;
+}
+.receipt code {
+  display: block;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 820px) {
+  .summaryGrid {
+    grid-template-columns: 1fr;
+  }
+  .totals {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .totals div {
+    padding: 12px;
+  }
+  .summary section {
+    padding: 18px;
+  }
+}

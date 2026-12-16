@@ -18,6 +18,15 @@ După simulare, apasă „Verifică fișele”. Compară documentul cu datele, s
 
 „Am verificat fișa” marchează decizia doar în ecranul deschis. Verificarea nu închide o sarcină Check. Reorganizarea fișelor resetează marcajele. La separarea unei pagini comune, corectează datele copiate pe ambele fișe. Salvează pentru actualizarea interpretării Toyota. La conflict poți păstra ciorna locală integral sau încărca versiunea de pe server. Compară diferențele înainte de a salva.
 
+## Rezumat și confirmare Demo (T04)
+
+1. În „Verifică fișele”, alege „Include” pe prima fișă și apasă „Am verificat fișa”. Selectează a doua fișă, alege „Exclude” și verifică și această decizie.
+2. Apasă „Salvează ciorna”, apoi „Rezumat”. Dacă ai modificări nesalvate, revino la verificare pentru a le salva. O corecție anulează verificarea fișei respective.
+3. Apasă pe un mesaj de eroare pentru a reveni la fișa și câmpul afectat. După corectare, verifică din nou decizia și salvează ciorna. Consultă PDF-ul înainte de a accepta explicit avertismentele în rezumat.
+4. Apasă „Confirmă importul · 1 fișă”. Numai după confirmarea serverului apare „Simulare finalizată” cu un singur ID Demo. Fișa exclusă nu primește ID. La pierderea conexiunii reîncarcă pagina pentru a verifica starea.
+
+Importul confirmat rămâne în memorie până la repornirea serverului Demo. Pentru o nouă probă, oprește aplicația cu Ctrl+C, repornește PORNESTE.bat și deschide o filă nouă. Nu se trimit notificări și nu se creează comenzi reale.
+
 ## Configurare OpenAI opțională
 
 Prima pornire creează Toyota-OCR/.env din .env.example dacă lipsește. Editează local cu Notepad. Completează OPENAI_API_KEY și OPENAI_PROJECT_ID cu valorile proiectului de test. Nu folosi prefixul VITE_, nu trimite fișierul și nu îl adăuga în Git. Variabilele deja definite în sistem au prioritate.
@@ -28,4 +37,4 @@ Verifică doar prezența valorilor, fără conexiune sau cost:
 .\Toyota-OCR\.venv\Scripts\python.exe -B .\Toyota-OCR\pilot.py api-status
 ```
 
-Interfața T03 rămâne exclusiv Demo. Configurarea cheii nu activează recunoașterea reală. Vezi [documentația modulului](Toyota-OCR/README.md) pentru teste și pornire manuală.
+Interfața T04 rămâne exclusiv Demo. Configurarea cheii nu activează recunoașterea reală. Vezi [documentația modulului](Toyota-OCR/README.md) pentru teste și pornire manuală.

@@ -1,3 +1,4 @@
+import { Summary } from "./Summary";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Save, Check } from "lucide-react";
 import type { Job, OrderDraft } from "./api/contract";
@@ -42,11 +43,11 @@ export default function Review({
   const [summary, toggle] = useState(false);
   const [conflict, compare] = useState<Job>();
   useEffect(() => {
-    if (summary || conflict)
+    if (conflict)
       document
         .getElementById("review-notices")
         ?.scrollIntoView({ block: "center" });
-  }, [summary, conflict]);
+  }, [conflict]);
   const [busy, lock] = useState(false),
     [message, notify] = useState("");
   const [structure, remap] = useState(false);
@@ -290,6 +291,44 @@ export default function Review({
       </button>
     );
   }
+  function edit(i = index, path = "decision") {
+    choose(i);
+    show("Date");
+    filterBy("all");
+    requestAnimationFrame(() => {
+      const controls = document.querySelectorAll<HTMLElement>(
+        ".review .form [data-field]",
+      );
+      const target =
+        Array.from(controls).find((el) => el.dataset.field === path) ??
+        Array.from(controls).find((el) =>
+          el.dataset.field?.startsWith(path + "/"),
+        ) ??
+        controls[0];
+      const details = target?.closest("details");
+      if (details) details.open = true;
+      const control =
+        target?.querySelector<HTMLElement>("input,select") ?? target;
+      control?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "center" });
+    });
+  }
+  if (summary)
+    return (
+      <Summary
+        job={job}
+        draft={draft}
+        origins={origins}
+        checked={checked}
+        dirty={dirty}
+        saved={saved}
+        edit={edit}
+        conflict={(remote) => {
+          toggle(false);
+          compare(remote);
+        }}
+      />
+    );
   if (!o)
     return (
       <main>
@@ -444,22 +483,6 @@ export default function Review({
             )}
           </section>
         )}
-        {summary && (
-          <section>
-            <h2>
-              Rezumat · {checked.length}/{orders.length} verificate
-            </h2>
-            {orders.map((d, i) => (
-              <p key={i}>
-                {d.truck || "—"} · {filters[d.decision]} ·{" "}
-                {checked.includes(i) ? "Verificată" : "De verificat"}
-              </p>
-            ))}
-            {job.issues.map((v, i) => (
-              <p key={i}>{v.message}</p>
-            ))}
-          </section>
-        )}
       </div>
       <div className="actions">
         {removed && (
@@ -504,7 +527,15 @@ export default function Review({
           >
             Următoarea problemă
           </button>
-          <button onClick={() => toggle(!summary)}>Rezumat</button>
+          <button
+            disabled={busy || !!conflict}
+            onClick={() => {
+              window.scrollTo(0, 0);
+              toggle(true);
+            }}
+          >
+            Rezumat
+          </button>
           <span role="status">
             {message ||
               (dirty

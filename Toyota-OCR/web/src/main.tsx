@@ -1,3 +1,4 @@
+import { Receipt } from "./Summary";
 import { lazy, Suspense } from "react";
 import "@fontsource-variable/inter";
 import { useState, useEffect, useRef } from "react";
@@ -284,7 +285,11 @@ function App() {
                     <X />
                   </button>
                 </div>
-                {done && <Results job={job} />}
+                {job?.status === "confirmed" ? (
+                  <Receipt job={job} />
+                ) : (
+                  done && <Results job={job} />
+                )}
                 {job?.status === "review" && (
                   <button className="primary" onClick={() => setReview(true)}>
                     Verifică fișele <ArrowRight />
