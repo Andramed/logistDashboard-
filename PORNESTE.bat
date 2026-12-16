@@ -12,6 +12,6 @@ if not exist ".env" copy ".env.example" ".env" >nul
 if errorlevel 1 goto fail
 exit /b 0
 :fail
-echo Verifica mesajul de mai sus, Python 3.12 si Node.js 24.
+echo Pornirea s-a oprit. Vezi mesajul de mai sus.
 pause
 exit /b 1

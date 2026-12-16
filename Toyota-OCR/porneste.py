@@ -1,5 +1,6 @@
-"""Pornește local cele două servicii Demo dintr-o singură consolă."""
+"""Pornește local serviciile lipsă și deschide interfața Toyota Demo."""
 import hashlib
+from http.client import HTTPConnection, HTTPException
 import json
 import os
 from pathlib import Path
@@ -8,23 +9,69 @@ import socket
 import subprocess
 import sys
 import time
-from urllib.request import urlopen
 import webbrowser
 
 ROOT = Path(__file__).resolve().parent
-URL = 'http://127.0.0.1:5173/toyota/import'
+BACKEND = 8765
+FRONTEND = 5173
+URL = f'http://127.0.0.1:{FRONTEND}/toyota/import'
 
 
-def install():
-    marker = ROOT / '.venv' / 'demo-dependencies'
-    files = ['requirements.txt', 'web/package.json', 'web/package-lock.json']
+def install(name, files, command, directory, executable):
+    marker = ROOT / '.venv' / f'demo-{name}-dependencies'
     digest = hashlib.sha256(b''.join((ROOT / f).read_bytes() for f in files)).hexdigest()
-    if (marker.exists() and marker.read_text() == digest
-            and (ROOT / 'web/node_modules/vite/bin/vite.js').exists()):
+    if marker.is_file() and marker.read_text() == digest and executable.is_file():
         return
-    subprocess.run([sys.executable, '-m', 'pip', 'install', '-r', 'requirements.txt'], check=True)
-    subprocess.run([shutil.which('npm.cmd') or 'npm', 'ci'], cwd=ROOT / 'web', check=True)
+    subprocess.run(command, cwd=directory, check=True)
     marker.write_text(digest)
+
+
+def listening(port):
+    with socket.socket() as probe:
+        probe.settimeout(1)
+        return probe.connect_ex(('127.0.0.1', port)) == 0
+
+
+def read_local(port, path):
+    conn = HTTPConnection('127.0.0.1', port, timeout=1)
+    try:
+        conn.request('GET', path)
+        response = conn.getresponse()
+        if response.status == 200:
+            return response.read(16_384)
+    except (OSError, HTTPException):
+        pass
+    finally:
+        conn.close()
+    return b''
+
+
+def demo_api(port):
+    try:
+        settings = json.loads(read_local(port, '/api/v1/toyota/settings'))
+    except (ValueError, UnicodeError):
+        return False
+    return (isinstance(settings, dict) and settings.get('mode') == 'demo'
+            and settings.get('external_processing') is False
+            and settings.get('may_incur_cost') is False)
+
+
+def toyota_ui(port):
+    page = read_local(port, '/toyota/import')
+    return b'<title>Toyota / Import OCR' in page and b'/src/main.tsx' in page
+
+
+def already_running(port, identify):
+    if not listening(port):
+        return False
+    if identify(port):
+        return True
+    raise RuntimeError(
+        f'Portul {port} este ocupat. Serviciul Toyota Demo nu a putut fi identificat.\n'
+        'Pentru a vedea procesul, rulează în PowerShell:\n'
+        f'Get-NetTCPConnection -LocalPort {port} -State Listen | '
+        'ForEach-Object { Get-Process -Id $_.OwningProcess }'
+    )
 
 
 def main():
@@ -32,34 +79,38 @@ def main():
     for name in ('OPENAI_API_KEY', 'OPENAI_PROJECT_ID'):
         os.environ.pop(name, None)
     os.environ['TOYOTA_OCR_DATA'] = str(ROOT / 'data')
-    for port in (8765, 5173):
-        with socket.socket() as probe:
-            if probe.connect_ex(("127.0.0.1", port)) == 0:
-                raise RuntimeError(f"Portul {port} este ocupat. Oprește instanța veche.")
-    install()
+    backend = already_running(BACKEND, demo_api)
+    frontend = already_running(FRONTEND, toyota_ui)
+    if not backend:
+        install('python', ['requirements.txt'],
+                [sys.executable, '-m', 'pip', 'install', '-r', 'requirements.txt'],
+                ROOT, Path(sys.executable))
+    vite = ROOT / 'web/node_modules/vite/bin/vite.js'
+    if not frontend:
+        install('web', ['web/package.json', 'web/package-lock.json'],
+                [shutil.which('npm.cmd') or 'npm', 'ci'], ROOT / 'web', vite)
     children = []
     try:
-        children.append(subprocess.Popen([sys.executable, '-B', 'mock_server.py']))
-        children.append(subprocess.Popen(['node', 'node_modules/vite/bin/vite.js'], cwd=ROOT / 'web'))
-        for _ in range(90):
+        if not backend:
+            children.append(subprocess.Popen([sys.executable, '-B', 'mock_server.py']))
+        if not frontend:
+            children.append(subprocess.Popen(['node', str(vite)], cwd=ROOT / 'web'))
+        for _ in range(90 if children else 1):
             if any(child.poll() is not None for child in children):
-                raise RuntimeError('Verifică dacă porturile 8765 și 5173 sunt libere.')
-            try:
-                with urlopen('http://127.0.0.1:5173/api/v1/toyota/settings', timeout=1) as response:
-                    settings = json.load(response)
-            except (OSError, ValueError):
-                time.sleep(0.5)
-                continue
-            if settings['mode'] != 'demo' or settings['external_processing']:
-                raise RuntimeError('Modul Demo este obligatoriu.')
-            break
+                raise RuntimeError('Un serviciu Toyota s-a oprit în timpul pornirii.')
+            if toyota_ui(FRONTEND) and demo_api(FRONTEND):
+                break
+            time.sleep(0.5)
         else:
-            raise TimeoutError('Serverul Demo nu răspunde.')
-        print(URL, '  Ctrl+C pentru oprire.', flush=True)
+            raise RuntimeError('Interfața Toyota nu poate comunica cu backendul Demo. '
+                               'Verifică ferestrele aplicației pentru detalii.')
+        print(URL, flush=True)
         webbrowser.open(URL)
-        while all(child.poll() is None for child in children):
-            time.sleep(1)
-        raise RuntimeError('Un serviciu s-a oprit.')
+        if children:
+            print('Ctrl+C pentru oprirea serviciilor pornite din această fereastră.', flush=True)
+            while all(child.poll() is None for child in children):
+                time.sleep(1)
+            raise RuntimeError('Un serviciu Toyota s-a oprit.')
     except KeyboardInterrupt:
         pass
     finally:
@@ -70,4 +121,7 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except (RuntimeError, OSError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))
