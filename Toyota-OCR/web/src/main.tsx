@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import "@fontsource-variable/inter";
 import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -34,6 +35,7 @@ const reasons: Record<string, string> = {
   SHARED_PAGE: "Pagină comună",
   TEMPLATE_OR_LINE: "Șablon sau linie",
 };
+const Review = lazy(() => import("./Review"));
 function Results({ job }: { job: Job }) {
   const orders = job.draft?.orders ?? [];
   return (
@@ -210,6 +212,13 @@ function App() {
       window.removeEventListener("drop", drop);
     };
   });
+  const [review, setReview] = useState(false);
+  if (review && job?.status === "review" && job.draft && job.extraction)
+    return (
+      <Suspense fallback={<main>Se deschide fișa…</main>}>
+        <Review job={job} saved={setJob} back={() => setReview(false)} />
+      </Suspense>
+    );
   const done = job?.status === "review" || job?.status === "confirmed";
   const step = done ? 2 : source ? 1 : 0;
   return (
@@ -276,6 +285,11 @@ function App() {
                   </button>
                 </div>
                 {done && <Results job={job} />}
+                {job?.status === "review" && (
+                  <button className="primary" onClick={() => setReview(true)}>
+                    Verifică fișele <ArrowRight />
+                  </button>
+                )}
                 {job?.status === "uploaded" && plan && !error && (
                   <>
                     <h2>

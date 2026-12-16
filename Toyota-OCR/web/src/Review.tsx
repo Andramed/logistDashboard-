@@ -1,0 +1,518 @@
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Save, Check } from "lucide-react";
+import type { Job, OrderDraft } from "./api/contract";
+import { api, ToyotaError } from "./api/toyota";
+import { Scan } from "./Scan";
+import { Editor } from "./Editor";
+import {
+  evidence,
+  merge,
+  uncertain,
+  differences,
+  when,
+  tasks,
+  trailer,
+} from "./reviewModel";
+import "./review.css";
+
+const filters = {
+  all: "Toate",
+  pending: "De decis",
+  include: "Incluse",
+  exclude: "Excluse",
+  issues: "De verificat",
+  check: "Etapă de verificat",
+};
+const warning = "Ai modificări nesalvate. Renunți la ele?";
+export default function Review({
+  job,
+  saved,
+  back,
+}: {
+  job: Job;
+  saved: (j: Job) => void;
+  back: () => void;
+}) {
+  const [draft, setDraft] = useState(job.draft!);
+  const [index, pick] = useState(0),
+    [page, go] = useState(job.draft!.orders[0]?.pages[0] || 1);
+  const [filter, filterBy] = useState("all"),
+    [tab, show] = useState("Date");
+  const [checked, verify] = useState<number[]>([]);
+  const [summary, toggle] = useState(false);
+  const [conflict, compare] = useState<Job>();
+  useEffect(() => {
+    if (summary || conflict)
+      document
+        .getElementById("review-notices")
+        ?.scrollIntoView({ block: "center" });
+  }, [summary, conflict]);
+  const [busy, lock] = useState(false),
+    [message, notify] = useState("");
+  const [structure, remap] = useState(false);
+  const signal = useRef(new AbortController());
+  const last = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
+  const orders = draft.orders,
+    o = orders[index];
+  const source = job.extraction!.orders;
+  const mapKey = "toyota.origins." + job.id + ".";
+  const [origins, link] = useState<number[][]>(
+    () =>
+      JSON.parse(sessionStorage.getItem(mapKey + job.revision) ?? "null") ??
+      orders.map((_, i) => [i]),
+  );
+  const dirty =
+    structure || JSON.stringify(job.draft) !== JSON.stringify(draft);
+  const opAt = (i: number) =>
+    structure ? undefined : job.operations.find((x) => x.order_index === i);
+  const issues = (i: number) =>
+    structure
+      ? []
+      : job.issues.filter(
+          (x) =>
+            x.path.startsWith("/orders/" + i + "/") ||
+            x.path === "/orders/" + i ||
+            origins[i].some((k) =>
+              x.path.startsWith("/extraction/orders/" + k + "/"),
+            ),
+        );
+  const needs = (i: number) =>
+    !checked.includes(i) || issues(i).some((x) => x.level === "block");
+  const matches = (i: number) =>
+    filter === "all" ||
+    filter === orders[i].decision ||
+    (filter === "issues" && needs(i)) ||
+    (filter === "check" && opAt(i)?.stages.some((s) => s.needs_stage_check));
+  const visible = orders.map((_, i) => i).filter(matches);
+  const removed = orders.some(
+    (d, i) =>
+      (opAt(i)?.priority_source === "corner" ||
+        (structure &&
+          origins[i].some((k) =>
+            source[k]?.actions.some((a) => a.origin === "corner"),
+          ))) &&
+      !d.actions.some((a) => a.origin === "corner"),
+  );
+  useEffect(() => () => signal.current.abort(), []);
+  useEffect(() => {
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+    if (dirty) window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  function choose(i: number) {
+    document.querySelector(".review .form")?.scrollTo(0, 0);
+    pick(i);
+    go(orders[i].pages[0] || 1);
+    last.current = null;
+    toggle(false);
+  }
+  function change(edit: (d: OrderDraft) => void) {
+    const copy = structuredClone(draft);
+    edit(copy.orders[index]);
+    setDraft(copy);
+    verify(checked.filter((i) => i !== index));
+    notify("");
+  }
+  function reorganize(kind: string) {
+    const items = structuredClone(orders),
+      ids = structuredClone(origins);
+    let target = index;
+    const next = items[index + 1];
+    if (kind === "Adaugă") {
+      items.splice(++target, 0, {
+        decision: "pending",
+        template: "UNKNOWN",
+        actions: [],
+        header_codes: [],
+        pages: [page],
+        truck: null,
+        trailer: null,
+        order_ref: null,
+        route: null,
+        stops: [],
+        references: [],
+        notes: [],
+      });
+      ids.splice(target, 0, []);
+    } else if (kind === "Separă") {
+      const copy = structuredClone(o);
+      if (o.pages.length > 1) {
+        const cut = Number(
+          prompt(
+            "Prima pagină a fișei separate · " + o.pages.join(", "),
+            String(o.pages[1]),
+          ),
+        );
+        const pos = o.pages.indexOf(cut);
+        if (pos < 1) return;
+        copy.pages = items[index].pages.splice(pos);
+      }
+      copy.decision = items[index].decision = "pending";
+      items.splice(++target, 0, copy);
+      ids.splice(target, 0, [...ids[index]]);
+    } else if (kind === "Reunește") {
+      items.splice(index, 2, merge(o, next));
+      ids.splice(index, 2, [...ids[index], ...ids[index + 1]]);
+    } else {
+      target += kind === "Sus" ? -1 : 1;
+      items.splice(target, 0, ...items.splice(index, 1));
+      ids.splice(target, 0, ...ids.splice(index, 1));
+    }
+    const preview = items
+      .map(
+        (v, i) =>
+          "Fișa " +
+          (i + 1) +
+          " · " +
+          (v.truck || "—") +
+          " · pag. " +
+          v.pages.join(", "),
+      )
+      .join("\n");
+    if (
+      !confirm(
+        kind +
+          " · Previzualizare\n" +
+          preview +
+          "\nVerificările vor fi resetate. " +
+          (kind === "Separă"
+            ? "Datele sunt copiate. Corectează fiecare fișă."
+            : kind === "Reunește"
+              ? "Păstrăm identificatorii primei fișe și diferențele în observații."
+              : ""),
+      )
+    )
+      return;
+    setDraft({ ...draft, orders: items });
+    link(ids);
+    remap(true);
+    verify([]);
+    filterBy("all");
+    pick(target);
+    go(items[target].pages[0]);
+    notify("");
+  }
+  async function save() {
+    if (busy || conflict) return;
+    lock(true);
+    notify("");
+    const s = signal.current.signal;
+    try {
+      const config = await api.settings(s);
+      if (
+        config.mode !== "demo" ||
+        config.external_processing ||
+        config.may_incur_cost
+      )
+        throw Error("Modul Demo este obligatoriu.");
+      const payload = structuredClone(draft);
+      for (const item of payload.orders)
+        item.truck = item.truck?.trim() || null;
+      const result = await api.save(job.id, job.revision, payload, s);
+      saved(result);
+      setDraft(result.draft!);
+      remap(false);
+      sessionStorage.setItem(mapKey + result.revision, JSON.stringify(origins));
+      notify("Ciornă salvată · revizia " + result.revision);
+    } catch (e) {
+      if (e instanceof ToyotaError && e.status === 409) {
+        try {
+          compare(await api.job(job.id, s));
+        } catch {
+          notify("Conflict. Reîncearcă pentru a citi versiunea serverului.");
+        }
+      } else notify(e instanceof Error ? e.message : "Salvarea a eșuat.");
+    } finally {
+      lock(false);
+    }
+  }
+  function resolve(remote: Job, keep: boolean) {
+    if (
+      !confirm(
+        keep
+          ? "La următoarea salvare, întreaga ciornă de pe server va fi înlocuită cu cea locală. Continui?"
+          : warning,
+      )
+    )
+      return;
+    saved(remote);
+    if (!keep) {
+      setDraft(remote.draft!);
+      link(
+        JSON.parse(
+          sessionStorage.getItem(mapKey + remote.revision) ?? "null",
+        ) ?? remote.draft!.orders.map((_, i) => [i]),
+      );
+      pick(0);
+      go(1);
+    }
+    remap(keep);
+    compare(undefined);
+    verify([]);
+    notify(
+      keep
+        ? "Ciornă locală păstrată. Salvarea va înlocui versiunea serverului."
+        : "Versiune reîncărcată.",
+    );
+  }
+  function card(i: number) {
+    const d = orders[i],
+      op = opAt(i);
+    return (
+      <button
+        key={i}
+        className="sheet"
+        aria-pressed={i === index}
+        onClick={() => choose(i)}
+      >
+        <b>
+          {i + 1} · {d.truck || "Nespecificat"}{" "}
+          {checked.includes(i) && <Check />}
+        </b>
+        <span>
+          {d.route || "—"} · {trailer(d, op)}
+        </span>
+        {d.decision === "include" &&
+          op?.stages.map((s) => (
+            <small key={s.action_index}>
+              {tasks[s.task]} · {when(s)} {s.destination}{" "}
+              {s.needs_stage_check && "· Etapă de verificat"}
+            </small>
+          ))}
+        <small>
+          Pag. {d.pages.join(", ")} · {filters[d.decision]}{" "}
+          {issues(i).length > 0 && "· ⚠ " + issues(i).length}{" "}
+          {origins[i].some((k) => uncertain(source[k])) && " · OCR incert"}
+        </small>
+      </button>
+    );
+  }
+  if (!o)
+    return (
+      <main>
+        <p>Nu există fișe de verificat.</p>
+        <button onClick={back}>Înapoi la import</button>
+      </main>
+    );
+  return (
+    <main className="review" data-tab={tab}>
+      <div className="tools top">
+        <button
+          disabled={busy}
+          onClick={() => {
+            if (!dirty || confirm(warning)) back();
+          }}
+        >
+          <ArrowLeft /> Import
+        </button>
+        <h1>Verificare fișe</h1>
+        <label>Demo · date temporare</label>
+        <span>
+          {orders.length} fișe · {job.page_count}{" "}
+          {job.page_count === 1 ? "pagină" : "pagini"} · {checked.length}{" "}
+          verificate
+        </span>
+      </div>
+      <div className="workspace">
+        <section className="rail">
+          <select
+            aria-label="Filtrează fișele"
+            value={filter}
+            onChange={(e) => filterBy(e.target.value)}
+          >
+            {Object.entries(filters).map(([v, t]) => (
+              <option key={v} value={v}>
+                {t}
+              </option>
+            ))}
+          </select>
+          <div className="cards">{visible.map(card)}</div>
+          {!visible.length && <p>Nicio fișă în filtru.</p>}
+          <select
+            className="mobile"
+            aria-label="Alege fișa"
+            value={visible.includes(index) ? index : ""}
+            onChange={(e) => choose(Number(e.target.value))}
+          >
+            <option disabled value="">
+              Alege fișa
+            </option>
+            {visible.map((i) => (
+              <option key={i} value={i}>
+                {i + 1} · {orders[i].truck || "Nespecificat"}
+              </option>
+            ))}
+          </select>
+          <div className="tools mobile">
+            {["Original", "Date"].map((t) => (
+              <button
+                key={t}
+                aria-pressed={tab === t}
+                onClick={() => {
+                  show(t);
+                  if (t === "Date")
+                    requestAnimationFrame(() => last.current?.focus());
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </section>
+        <Scan id={job.id} page={page} go={go} />
+        <section
+          className="form"
+          onFocus={(e) => {
+            if (
+              e.target instanceof HTMLInputElement ||
+              e.target instanceof HTMLSelectElement
+            )
+              last.current = e.target;
+          }}
+        >
+          <h2>
+            Fișa {index + 1} · {o.truck || "Nespecificat"}
+          </h2>
+          <small>
+            Pag. {o.pages.join(", ")} ·{" "}
+            {checked.includes(index) ? "Verificată" : "De verificat"}
+          </small>
+          <fieldset disabled={busy}>
+            {origins[index].length > 1 && (
+              <details>
+                <summary>Citiri înainte de reunire ▾</summary>
+                {origins[index].map((k, n) => (
+                  <p key={n}>
+                    {source[k]?.truck.raw} · {source[k]?.route.raw} ·{" "}
+                    {source[k]?.trailer.raw} · {source[k]?.order_ref.raw}
+                  </p>
+                ))}
+              </details>
+            )}
+            <Editor
+              key={index + "-" + origins[index].join("-") + "-" + job.revision}
+              order={o}
+              op={opAt(index)}
+              original={evidence(source, origins[index])}
+              change={change}
+              go={go}
+            />
+            <details>
+              <summary>Organizează fișele ▾</summary>
+              <div className="tools">
+                {["Adaugă", "Separă", "Reunește", "Sus", "Jos"].map((k) => (
+                  <button
+                    key={k}
+                    disabled={
+                      (k === "Sus" && !index) ||
+                      (["Reunește", "Jos"].includes(k) &&
+                        index === orders.length - 1)
+                    }
+                    onClick={() => reorganize(k)}
+                  >
+                    {k}
+                  </button>
+                ))}
+              </div>
+            </details>
+          </fieldset>
+          {issues(index).map((x, i) => (
+            <p key={i}>⚠ {x.message}</p>
+          ))}
+        </section>
+      </div>
+      <div id="review-notices">
+        {conflict && (
+          <section role="alert">
+            <b>Conflict de revizie · server {conflict.revision}</b>
+            <pre>
+              {differences(draft, conflict.draft).join("\n") ||
+                "Conținut identic"}
+            </pre>
+            {conflict.status === "review" && (
+              <div className="tools">
+                <button onClick={() => resolve(conflict, true)}>
+                  Păstrează corecția locală
+                </button>
+                <button onClick={() => resolve(conflict, false)}>
+                  Încarcă versiunea serverului
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+        {summary && (
+          <section>
+            <h2>
+              Rezumat · {checked.length}/{orders.length} verificate
+            </h2>
+            {orders.map((d, i) => (
+              <p key={i}>
+                {d.truck || "—"} · {filters[d.decision]} ·{" "}
+                {checked.includes(i) ? "Verificată" : "De verificat"}
+              </p>
+            ))}
+            {job.issues.map((v, i) => (
+              <p key={i}>{v.message}</p>
+            ))}
+          </section>
+        )}
+      </div>
+      <div className="actions">
+        {removed && (
+          <p role="alert">
+            Ultima notă din colț a fost eliminată. Programul de jos revine la
+            verificare după salvare.
+          </p>
+        )}
+        <div className="tools">
+          <button
+            className="primary"
+            disabled={busy || !dirty || !!conflict}
+            onClick={save}
+          >
+            <Save />
+            Salvează ciorna
+          </button>
+          <button
+            aria-pressed={checked.includes(index)}
+            disabled={busy}
+            onClick={() =>
+              verify(
+                checked.includes(index)
+                  ? checked.filter((k) => k !== index)
+                  : [...checked, index],
+              )
+            }
+          >
+            Am verificat fișa
+          </button>
+          <button
+            onClick={() => {
+              const i = orders
+                .map((_, i) => (i + index + 1) % orders.length)
+                .find(needs);
+              if (i !== undefined) {
+                filterBy("all");
+                choose(i);
+                show("Date");
+              }
+            }}
+          >
+            Următoarea problemă
+          </button>
+          <button onClick={() => toggle(!summary)}>Rezumat</button>
+          <span role="status">
+            {message ||
+              (dirty
+                ? "Modificări nesalvate · interpretarea se actualizează la salvare"
+                : "Revizia " + job.revision)}
+          </span>
+        </div>
+      </div>
+    </main>
+  );
+}

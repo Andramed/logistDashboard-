@@ -1,0 +1,284 @@
+.review {
+  width: min(1740px, 97%);
+  padding: 18px 0;
+}
+.review .tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.review .top {
+  margin-bottom: 16px;
+  gap: 16px;
+}
+.review h1 {
+  font-size: 24px;
+  letter-spacing: -0.6px;
+}
+.review .top span {
+  margin-left: auto;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: clamp(195px, 17vw, 240px) minmax(0, 55fr) minmax(
+      330px,
+      45fr
+    );
+  gap: 12px;
+  height: max(540px, calc(100dvh - 166px));
+}
+.review section {
+  padding: 16px;
+  border-radius: 14px;
+  overflow: auto;
+  scrollbar-color: #415266 transparent;
+  scrollbar-width: thin;
+}
+.review button {
+  padding: 9px 11px;
+  font-size: 13px;
+  border-radius: 8px;
+  max-width: 100%;
+}
+.review button[aria-pressed="true"] {
+  background: #18413e;
+  border-color: var(--mint);
+  color: #89ffe1;
+}
+.review button:focus-visible,
+.review :is(input, summary, select):focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.review .rail {
+  padding: 12px;
+}
+.review .sheet {
+  display: grid;
+  text-align: left;
+  width: 100%;
+  margin-top: 12px;
+  justify-content: stretch;
+  overflow-wrap: anywhere;
+  gap: 5px;
+  padding: 14px;
+  background: #172333;
+  border-color: #314055;
+  color: #ebf3ff;
+}
+.review .sheet b {
+  justify-content: space-between;
+}
+.review .sheet span {
+  font-size: 13px;
+  color: #c0ccdb;
+}
+.review .sheet small {
+  font-weight: 500;
+  line-height: 1.55;
+}
+.review .scan {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.scan .tools {
+  padding: 12px;
+  justify-content: center;
+  font-size: 13px;
+}
+.scan button {
+  padding: 6px;
+  color: #cfd9ec;
+  background: #1a293c;
+  border-color: #32465e;
+}
+.paperView {
+  overflow: auto;
+  flex: 1;
+  background: #202c3b;
+  scrollbar-width: thin;
+}
+.paperView canvas {
+  display: block;
+  margin: 12px auto;
+  box-shadow: 0 6px 25px #04090f66;
+}
+.review fieldset {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.review .form {
+  scroll-padding-top: 68px;
+  overflow-wrap: anywhere;
+}
+.review .form h2 {
+  margin-bottom: 6px;
+}
+.review .form label {
+  background: none;
+  color: #b9c9de;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  display: block;
+  font-size: 13px;
+  margin: 12px 0;
+}
+.review input,
+.review select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #364860;
+  background: #0b1420;
+  color: #e3ebfa;
+  font:
+    500 14px "Inter Variable",
+    sans-serif;
+  padding: 10px;
+  border-radius: 8px;
+}
+.review label :is(input, select) {
+  margin-top: 6px;
+}
+.review .evidence {
+  position: sticky;
+  top: -16px;
+  background: #182e38;
+  color: #9cebd9;
+  z-index: 1;
+  margin: 14px -16px;
+  padding: 12px 16px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.review .pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+.review .entry small {
+  color: #f4c078;
+}
+.review .entry button {
+  border: 0;
+  background: none;
+  font-size: 12px;
+  padding: 3px;
+}
+.review h3 {
+  margin: 21px 0 9px;
+  color: #89e6d4;
+  font-size: 14px;
+  border-top: 1px solid var(--edge);
+  padding-top: 16px;
+}
+.review p {
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.review .group {
+  background: #152132;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  padding: 12px;
+  margin: 12px 0;
+}
+.review details {
+  padding: 16px 0;
+}
+.review summary {
+  color: #c8d6ea;
+  margin-bottom: 8px;
+}
+.review .cancelled summary {
+  color: #f3be80;
+}
+.review .actions {
+  position: sticky;
+  bottom: 0;
+  background: #0b121d;
+  padding: 14px 0;
+  z-index: 2;
+}
+.review .primary {
+  margin: 0;
+}
+.review .actions span {
+  font-size: 12px;
+  margin-left: auto;
+}
+.review pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.review .mobile {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .review {
+    width: 94%;
+  }
+  .review .top {
+    gap: 9px;
+  }
+  .review h1 {
+    font-size: 20px;
+  }
+  .review .top span {
+    margin-left: 0;
+    font-size: 12px;
+  }
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  .review .rail {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .review .mobile {
+    display: flex;
+    grid-column: span 2;
+  }
+  .review select.mobile {
+    display: block;
+    grid-column: span 1;
+  }
+  .review .mobile button {
+    flex: 1;
+  }
+  .review .cards,
+  .review[data-tab="Date"] .scan,
+  .review[data-tab="Original"] .form {
+    display: none;
+  }
+  .review .scan,
+  .review .form {
+    height: 65dvh;
+    min-height: 320px;
+  }
+  .review .actions .tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .review .actions button {
+    height: 100%;
+    font-size: 12px;
+    padding: 9px 5px;
+  }
+  .review .actions span {
+    grid-column: span 2;
+  }
+  .review .form .tools button {
+    font-size: 12px;
+    padding: 8px;
+  }
+}
