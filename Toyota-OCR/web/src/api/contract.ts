@@ -52,6 +52,15 @@ export interface Issue {
   message: string;
 }
 
+export interface OcrPage {
+  page: number;
+  rotation: number;
+  status: "review" | "failed";
+  template: "DKV_KOITO" | "DKV_DENSO" | "KRCD" | "PCD" | "DDV" | "DHL" | "GEFCO_24PLUS" | "GEFCO_DOURGES" | "DAS1_LESQUIN" | "CAP10_TRADISA" | "DDP30_ONCD" | "UNKNOWN";
+  text: string;
+  languages: Array<string>;
+}
+
 export interface Operation {
   order_index: number;
   company: string | null;
@@ -148,6 +157,7 @@ export interface Usage {
 }
 
 export interface Job {
+  ocr_pages?: Array<OcrPage> | null;
   id: string;
   status: "uploaded" | "processing" | "review" | "failed" | "confirmed";
   revision: number;
@@ -163,6 +173,7 @@ export interface Job {
 }
 
 export interface Settings {
+  local_ocr?: boolean;
   mode: "demo" | "openai_test" | "private";
   max_bytes: number;
   max_pages: number;

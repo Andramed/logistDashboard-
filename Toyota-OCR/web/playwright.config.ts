@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 
 const python =
   process.platform === "win32"
-    ? ".venv/Scripts/python.exe"
+    ? ".venv\\Scripts\\python.exe"
     : ".venv/bin/python";
 export default defineConfig({
   testMatch: "**/*.spec.ts",
@@ -11,9 +11,9 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:5174",
     launchOptions: {
-      executablePath: existsSync("/usr/bin/chromium")
-        ? "/usr/bin/chromium"
-        : undefined,
+      executablePath:
+        process.env.TOYOTA_TEST_BROWSER ||
+        (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined),
     },
   },
   webServer: [

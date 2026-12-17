@@ -55,13 +55,17 @@ export function createToyotaApi(send: Fetcher = (url, options) => fetch(url, opt
   async function json<T>(path: string, init: RequestInit): Promise<T> {
     const response = await request(path, init);
     if (!response.headers.get("content-type")?.includes("application/json")) {
-      throw failure(502, "INVALID_RESPONSE", "Verifică serverul Demo și proxy-ul /api.");
+      throw failure(502, "INVALID_RESPONSE", "Verifică serverul local și proxy-ul /api.");
     }
     return response.json();
   }
 
   function write(path: string, method: "POST" | "PUT", data: Start | Update | Confirm, signal?: AbortSignal) {
     return json<Job>(path, { method, signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  }
+
+  function recognize(id: string, revision: number, signal?: AbortSignal) {
+    return write(importPath(id) + "/recognize", "POST", { revision, approve_external: false }, signal);
   }
 
   return {
@@ -72,6 +76,11 @@ export function createToyotaApi(send: Fetcher = (url, options) => fetch(url, opt
       await verifyDemoPdf(pdf);
       return json<Job>("/imports", { method: "POST", signal, body: pdf, headers: { "Content-Type": "application/pdf" } });
     },
+    async uploadLocal(pdf: Blob, signal?: AbortSignal): Promise<Job> {
+      if ((await pdf.slice(0, 5).text()) !== "%PDF-")
+        throw failure(422, "NOT_PDF", "Alege un document PDF.");
+      return json<Job>("/imports?mode=local_review", { method: "POST", signal, body: pdf, headers: { "Content-Type": "application/pdf" } });
+    },
     job: (id: string, signal?: AbortSignal) => json<Job>(importPath(id), { signal }),
     plan: (id: string, signal?: AbortSignal) => json<Plan>(importPath(id) + "/plan", { signal }),
     async source(id: string, signal?: AbortSignal) {
@@ -81,8 +90,8 @@ export function createToyotaApi(send: Fetcher = (url, options) => fetch(url, opt
       }
       return response.blob();
     },
-    recognizeDemo: (id: string, revision: number, signal?: AbortSignal) =>
-      write(importPath(id) + "/recognize", "POST", { revision, approve_external: false }, signal),
+    recognize,
+    recognizeDemo: recognize,
     save: (id: string, revision: number, draft: Draft, signal?: AbortSignal) =>
       write(importPath(id) + "/draft", "PUT", { revision, draft }, signal),
     confirm: (id: string, data: Confirm, signal?: AbortSignal) =>

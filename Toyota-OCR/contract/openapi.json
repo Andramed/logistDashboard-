@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Toyota OCR",
-    "version": "0.4.0",
-    "description": "Contract pilot. Mock local exclusiv pentru PDF-ul fictiv. Backendul privat va necesita autentificare și verificarea proprietarului."
+    "version": "0.5.0",
+    "description": "Demo implicit. Dacă settings.local_ocr este activ, mode=local_review permite OCR Windows fără procesare externă. Backendul privat va necesita autentificare și verificarea proprietarului."
   },
   "servers": [
     {
@@ -507,7 +507,22 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "demo",
+                "local_review"
+              ],
+              "default": "demo"
+            }
+          }
+        ]
       }
     },
     "/api/v1/toyota/imports/{id}": {
@@ -1537,6 +1552,66 @@
         "title": "Issue",
         "type": "object"
       },
+      "OcrPage": {
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "rotation": {
+            "title": "Rotation",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "review",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "template": {
+            "enum": [
+              "DKV_KOITO",
+              "DKV_DENSO",
+              "KRCD",
+              "PCD",
+              "DDV",
+              "DHL",
+              "GEFCO_24PLUS",
+              "GEFCO_DOURGES",
+              "DAS1_LESQUIN",
+              "CAP10_TRADISA",
+              "DDP30_ONCD",
+              "UNKNOWN"
+            ],
+            "title": "Template",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "page",
+          "rotation",
+          "status",
+          "template",
+          "text",
+          "languages"
+        ],
+        "title": "OcrPage",
+        "type": "object"
+      },
       "Operation": {
         "additionalProperties": false,
         "properties": {
@@ -2308,6 +2383,21 @@
       "Job": {
         "additionalProperties": false,
         "properties": {
+          "ocr_pages": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OcrPage"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ocr Pages"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -2424,6 +2514,11 @@
       "Settings": {
         "additionalProperties": false,
         "properties": {
+          "local_ocr": {
+            "default": false,
+            "title": "Local Ocr",
+            "type": "boolean"
+          },
           "mode": {
             "enum": [
               "demo",

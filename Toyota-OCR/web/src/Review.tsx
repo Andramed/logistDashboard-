@@ -1,4 +1,4 @@
-import { Summary } from "./Summary";
+import { count, Summary } from "./Summary";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Save, Check } from "lucide-react";
 import type { Job, OrderDraft } from "./api/contract";
@@ -118,13 +118,31 @@ export default function Review({
     verify(checked.filter((i) => i !== index));
     notify("");
   }
+  function withPages(items: OrderDraft[]) {
+    const assigned = new Set(items.flatMap((item) => item.pages));
+    const unassigned_pages = Array.from(
+      { length: job.page_count },
+      (_, i) => i + 1,
+    ).filter((p) => !assigned.has(p));
+    return { ...draft, orders: items, unassigned_pages };
+  }
+  function togglePage() {
+    const items = structuredClone(orders);
+    items[index].pages = o.pages.includes(page)
+      ? o.pages.filter((p) => p !== page)
+      : [...o.pages, page].sort((a, b) => a - b);
+    setDraft(withPages(items));
+    verify(checked.filter((i) => i !== index));
+    notify("");
+  }
   function reorganize(kind: string) {
     const items = structuredClone(orders),
       ids = structuredClone(origins);
     let target = index;
     const next = items[index + 1];
     if (kind === "Adaugă") {
-      items.splice(++target, 0, {
+      target = items.length ? index + 1 : 0;
+      items.splice(target, 0, {
         decision: "pending",
         template: "UNKNOWN",
         actions: [],
@@ -188,7 +206,7 @@ export default function Review({
       )
     )
       return;
-    setDraft({ ...draft, orders: items });
+    setDraft(withPages(items));
     link(ids);
     remap(true);
     verify([]);
@@ -206,10 +224,12 @@ export default function Review({
       const config = await api.settings(s);
       if (
         config.mode !== "demo" ||
+        (job.mode !== "demo" &&
+          !(job.mode === "local_review" && config.local_ocr)) ||
         config.external_processing ||
         config.may_incur_cost
       )
-        throw Error("Modul Demo este obligatoriu.");
+        throw Error("Verifică disponibilitatea modului local.");
       const payload = structuredClone(draft);
       payload.source_orders = origins;
       for (const item of payload.orders)
@@ -280,9 +300,11 @@ export default function Review({
         <span>
           {d.route || "—"} · {trailer(d, op)}
         </span>
-        {d.decision === "include" &&
+        {(d.decision === "include" ||
+          (job.mode === "local_review" && d.decision === "pending")) &&
           op?.stages.map((s) => (
             <small key={s.action_index}>
+              {d.decision === "pending" && "Propunere · "}
               {tasks[s.task]} · {when(s)} {s.destination}{" "}
               {s.needs_stage_check && "· Etapă de verificat"}
             </small>
@@ -333,7 +355,7 @@ export default function Review({
         }}
       />
     );
-  if (!o)
+  if (!o && !job.ocr_pages?.length)
     return (
       <main>
         <p>Nu există fișe de verificat.</p>
@@ -352,43 +374,56 @@ export default function Review({
           <ArrowLeft /> Import
         </button>
         <h1>Verificare fișe</h1>
-        <label>Demo · date fictive</label>
+        <label>
+          {job.mode === "demo" ? "Demo · date fictive" : "OCR local · Windows"}
+        </label>
         <span>
-          {orders.length} fișe · {job.page_count}{" "}
+          {count(orders.length)} · {job.page_count}{" "}
           {job.page_count === 1 ? "pagină" : "pagini"} · {checked.length}{" "}
-          verificate
+          {checked.length === 1 ? "verificată" : "verificate"}
         </span>
       </div>
       <div className="workspace">
         <section className="rail">
-          <select
-            aria-label="Filtrează fișele"
-            value={filter}
-            onChange={(e) => filterBy(e.target.value)}
-          >
-            {Object.entries(filters).map(([v, t]) => (
-              <option key={v} value={v}>
-                {t}
-              </option>
-            ))}
-          </select>
-          <div className="cards">{visible.map(card)}</div>
-          {!visible.length && <p>Nicio fișă în filtru.</p>}
-          <select
-            className="mobile"
-            aria-label="Alege fișa"
-            value={visible.includes(index) ? index : ""}
-            onChange={(e) => choose(Number(e.target.value))}
-          >
-            <option disabled value="">
-              Alege fișa
-            </option>
-            {visible.map((i) => (
-              <option key={i} value={i}>
-                {i + 1} · {orders[i].truck || "Nespecificat"}
-              </option>
-            ))}
-          </select>
+          {orders.length ? (
+            <>
+              <select
+                aria-label="Filtrează fișele"
+                value={filter}
+                onChange={(e) => filterBy(e.target.value)}
+              >
+                {Object.entries(filters).map(([v, t]) => (
+                  <option key={v} value={v}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+              <div className="cards">{visible.map(card)}</div>
+              {!visible.length && <p>Nicio fișă în filtru.</p>}
+              <select
+                className="mobile"
+                aria-label="Alege fișa"
+                value={visible.includes(index) ? index : ""}
+                onChange={(e) => choose(Number(e.target.value))}
+              >
+                <option disabled value="">
+                  Alege fișa
+                </option>
+                {visible.map((i) => (
+                  <option key={i} value={i}>
+                    {i + 1} · {orders[i].truck || "Nespecificat"}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : (
+            <div className="emptyOrders">
+              <b>Verificare manuală</b>
+              <p>
+                Selectează o pagină și creează o fișă pentru fiecare comandă.
+              </p>
+            </div>
+          )}
           <div className="tools mobile">
             {["Original", "Date"].map((t) => (
               <button
@@ -416,55 +451,136 @@ export default function Review({
               last.current = e.target;
           }}
         >
-          <h2>
-            Fișa {index + 1} · {o.truck || "Nespecificat"}
-          </h2>
-          <small>
-            Pag. {o.pages.join(", ")} ·{" "}
-            {checked.includes(index) ? "Verificată" : "De verificat"}
-          </small>
-          <fieldset disabled={busy}>
-            {origins[index].length > 1 && (
-              <details>
-                <summary>Citiri înainte de reunire ▾</summary>
-                {origins[index].map((k, n) => (
-                  <p key={n}>
-                    {source[k]?.truck.raw} · {source[k]?.route.raw} ·{" "}
-                    {source[k]?.trailer.raw} · {source[k]?.order_ref.raw}
-                  </p>
+          {job.ocr_pages && (
+            <fieldset
+              className="pageIndex"
+              disabled={busy}
+              data-field="unassigned_pages"
+            >
+              <b>Pagini neatribuite · {draft.unassigned_pages.length}</b>
+              {!!draft.unassigned_pages.length && (
+                <div className="tools unassigned">
+                  {draft.unassigned_pages.map((n) => (
+                    <button
+                      key={n}
+                      aria-label={"Pagina neatribuită " + n}
+                      aria-pressed={page === n}
+                      onClick={() => go(n)}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <select
+                aria-label="Pagina sursă"
+                value={page}
+                onChange={(e) => go(Number(e.target.value))}
+              >
+                {job.ocr_pages.map((p) => (
+                  <option key={p.page} value={p.page}>
+                    Pag. {p.page} ·{" "}
+                    {p.status === "failed"
+                      ? "OCR nereușit"
+                      : p.template === "UNKNOWN"
+                        ? "Formular necunoscut"
+                        : p.template}{" "}
+                    {draft.unassigned_pages.includes(p.page)
+                      ? "· neatribuită"
+                      : ""}
+                  </option>
                 ))}
-              </details>
-            )}
-            <Editor
-              key={index + "-" + origins[index].join("-") + "-" + job.revision}
-              order={o}
-              op={opAt(index)}
-              original={evidence(source, origins[index])}
-              change={change}
-              go={go}
-            />
-            <details>
-              <summary>Organizează fișele ▾</summary>
+              </select>
               <div className="tools">
-                {["Adaugă", "Separă", "Reunește", "Sus", "Jos"].map((k) => (
+                {o && (
                   <button
-                    key={k}
-                    disabled={
-                      (k === "Sus" && !index) ||
-                      (["Reunește", "Jos"].includes(k) &&
-                        index === orders.length - 1)
-                    }
-                    onClick={() => reorganize(k)}
+                    disabled={o.pages.length === 1 && o.pages.includes(page)}
+                    onClick={togglePage}
                   >
-                    {k}
+                    {o.pages.includes(page)
+                      ? "Scoate din fișă"
+                      : "Adaugă la fișa " + (index + 1)}
                   </button>
-                ))}
+                )}
+                <button onClick={() => reorganize("Adaugă")}>
+                  Fișă nouă pe pag. {page}
+                </button>
+                <button className="mobile" onClick={() => show("Original")}>
+                  Vezi pagina
+                </button>
               </div>
-            </details>
-          </fieldset>
-          {issues(index).map((x, i) => (
-            <p key={i}>⚠ {x.message}</p>
-          ))}
+              <details key={page}>
+                <summary>
+                  Text citit · pag. {page} ·{" "}
+                  {job.ocr_pages[page - 1]?.languages.join(" + ").toUpperCase()}
+                </summary>
+                <pre>
+                  {job.ocr_pages[page - 1]?.text ||
+                    "Fără text recunoscut. Verifică originalul."}
+                </pre>
+              </details>
+            </fieldset>
+          )}
+          {!o ? (
+            <p>
+              Nu am identificat fișe. Verifică originalul și creează manual o
+              fișă.
+            </p>
+          ) : (
+            <>
+              <h2>
+                Fișa {index + 1} · {o.truck || "Nespecificat"}
+              </h2>
+              <small>
+                Pag. {o.pages.join(", ")} ·{" "}
+                {checked.includes(index) ? "Verificată" : "De verificat"}
+              </small>
+              <fieldset disabled={busy}>
+                {origins[index].length > 1 && (
+                  <details>
+                    <summary>Citiri înainte de reunire ▾</summary>
+                    {origins[index].map((k, n) => (
+                      <p key={n}>
+                        {source[k]?.truck.raw} · {source[k]?.route.raw} ·{" "}
+                        {source[k]?.trailer.raw} · {source[k]?.order_ref.raw}
+                      </p>
+                    ))}
+                  </details>
+                )}
+                <Editor
+                  key={
+                    index + "-" + origins[index].join("-") + "-" + job.revision
+                  }
+                  order={o}
+                  op={opAt(index)}
+                  original={evidence(source, origins[index])}
+                  change={change}
+                  go={go}
+                />
+                <details>
+                  <summary>Organizează fișele ▾</summary>
+                  <div className="tools">
+                    {["Adaugă", "Separă", "Reunește", "Sus", "Jos"].map((k) => (
+                      <button
+                        key={k}
+                        disabled={
+                          (k === "Sus" && !index) ||
+                          (["Reunește", "Jos"].includes(k) &&
+                            index === orders.length - 1)
+                        }
+                        onClick={() => reorganize(k)}
+                      >
+                        {k}
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              </fieldset>
+              {issues(index).map((x, i) => (
+                <p key={i}>⚠ {x.message}</p>
+              ))}
+            </>
+          )}
         </section>
       </div>
       <div id="review-notices">
@@ -488,66 +604,68 @@ export default function Review({
           </section>
         )}
       </div>
-      <div className="actions">
-        {removed && (
-          <p role="alert">
-            Ultima notă din colț a fost eliminată. Programul de jos revine la
-            verificare după salvare.
-          </p>
-        )}
-        <div className="tools">
-          <button
-            className="primary"
-            disabled={busy || !dirty || !!conflict}
-            onClick={save}
-          >
-            <Save />
-            Salvează ciorna
-          </button>
-          <button
-            aria-pressed={checked.includes(index)}
-            disabled={busy}
-            onClick={() =>
-              verify(
-                checked.includes(index)
-                  ? checked.filter((k) => k !== index)
-                  : [...checked, index],
-              )
-            }
-          >
-            Am verificat fișa
-          </button>
-          <button
-            onClick={() => {
-              const i = orders
-                .map((_, i) => (i + index + 1) % orders.length)
-                .find(needs);
-              if (i !== undefined) {
-                filterBy("all");
-                choose(i);
-                show("Date");
+      {o && (
+        <div className="actions">
+          {removed && (
+            <p role="alert">
+              Ultima notă din colț a fost eliminată. Programul de jos revine la
+              verificare după salvare.
+            </p>
+          )}
+          <div className="tools">
+            <button
+              className="primary"
+              disabled={busy || !dirty || !!conflict}
+              onClick={save}
+            >
+              <Save />
+              Salvează ciorna
+            </button>
+            <button
+              aria-pressed={checked.includes(index)}
+              disabled={busy}
+              onClick={() =>
+                verify(
+                  checked.includes(index)
+                    ? checked.filter((k) => k !== index)
+                    : [...checked, index],
+                )
               }
-            }}
-          >
-            Următoarea problemă
-          </button>
-          <button
-            disabled={busy || !!conflict}
-            onClick={() => {
-              window.scrollTo(0, 0);
-              toggle(true);
-            }}
-          >
-            Rezumat
-          </button>
-          <span role="status">
-            {message ||
-              (dirty
-                ? "Modificări nesalvate · interpretarea se actualizează la salvare"
-                : "Revizia " + job.revision)}
-          </span>
+            >
+              Am verificat fișa
+            </button>
+            <button
+              onClick={() => {
+                const i = orders
+                  .map((_, i) => (i + index + 1) % orders.length)
+                  .find(needs);
+                if (i !== undefined) {
+                  filterBy("all");
+                  choose(i);
+                  show("Date");
+                }
+              }}
+            >
+              Următoarea problemă
+            </button>
+            <button
+              disabled={busy || !!conflict}
+              onClick={() => {
+                window.scrollTo(0, 0);
+                toggle(true);
+              }}
+            >
+              Rezumat
+            </button>
+            <span role="status">
+              {message ||
+                (dirty
+                  ? "Modificări nesalvate · interpretarea se actualizează la salvare"
+                  : "Revizia " + job.revision)}
+            </span>
+          </div>
         </div>
-      </div>
+      )}
     </main>
   );
 }

@@ -1,4 +1,4 @@
-# Transport Control Center · Toyota / Import OCR (T02 + T03 + T04 + T05)
+# Transport Control Center · Toyota / Import OCR (T02–T06)
 
 Folosește Python 3.12 sau 3.13 și Node.js 24. Din Toyota-OCR, în PowerShell:
 
@@ -68,7 +68,17 @@ Dacă există deja un mediu Python cu pydantic și pypdf din requirements.txt, s
 
 `export.py` regenerează contractul și exemplele simulate din modelele Python. `examples/handwriting-test.json` este un caz separat, fictiv, pentru coduri mixte și un ETA fără dată. `examples/index-local.json` conține pentru documentul analizat doar numerele de pagină, tipurile propuse, numărul liniilor și starea. Nu conține copii ale scanărilor sau textul OCR.
 
-## OCR local pe Windows
+## OCR Windows în formular (T06)
+
+Pornește serviciul FastAPI și Vite ca mai sus. Alege **OCR local** și urmează [proba cu scanare fictivă](../README.md). Pe Windows 10/11 ai nevoie de Windows PowerShell și cel puțin o limbă OCR instalată, engleză sau rusă. Pentru documente mixte instalează ambele componente OCR din setările de limbă Windows. Nu este necesară compilarea programului C#.
+
+- `GET /settings` păstrează modul implicit Demo. Când `local_ocr` este activ, `POST /imports?mode=local_review` acceptă alte PDF-uri. Deduplicarea după SHA-256 este separată pentru fiecare mod. Limitele sunt 10 MiB și 1–100 de pagini.
+- `pdf_worker.py` verifică documentul într-un proces separat. La pornirea explicită a recunoașterii, extrage stratul text și apelează `windows_ocr.py` prin WinRT. PDF-ul este transmis în memorie. Procesul are limite de durată și memorie, iar randarea este limitată la 1600 × 2400 pixeli. Planul local are zero tokeni și niciun model extern.
+- `local_recognition.py` folosește ancore de formular, identificatori și pozițiile liniilor. Indexul `ocr_pages` include paginile fără fișe, rotația, limbile și textul pentru verificare. Vizualizarea textului este limitată la 32.000 de caractere pe pagină. PDF-ul rămâne sursa completă. Separarea automată urmărește antete dispuse vertical. Pentru alte aranjamente, corectează manual asocierile. Stratul text fără poziții nu stabilește prioritatea colțurilor.
+- La repornire se reiau lucrările întrerupte în `processing`. La o eroare de motor verifică limbile instalate și folosește **Reîncearcă OCR**. Un eșec de pagină rămâne vizibil în verificare. Nicio comandă nu se confirmă automat.
+- Probele `web/test/local.spec.ts` folosesc OCR real pe PDF-uri fictive generate la rulare, cu o bază temporară separată. Pentru rezultate comparabile instalează OCR în engleză. Poți selecta browserul local cu `$env:TOYOTA_TEST_BROWSER = "C:\Program Files\Google\Chrome\Application\chrome.exe"` înainte de `npm test`.
+
+## Instrumentul C# separat pentru Windows
 
 Sursa C# folosește API-urile OCR incluse în Windows 10/11 pe 64 de biți și compilatorul .NET Framework. Este necesar ca limba OCR utilizată să fie instalată. Din folderul pachetului, în PowerShell, execută o singură dată comanda de compilare, apoi cele două teste.
 
@@ -124,4 +134,4 @@ Această comandă rulează separat de serverul simulat. Pentru exemplul fictiv f
 - `toyota_rules.py` interpretează compania, numărul de bord, linia, numerele GEF și acțiunile din antet.
 - `routing.py` alege modelul. `budget.py` verifică plafoanele și rezervările. `budget_panel.py` afișează contoarele.
 - `test_pilot.py`, `test_toyota.py`, `test_priority.py` și `test_budget.py` conțin împreună 66 de teste, inclusiv schimbul real de cereri HTTP între client și serverul local.
-- `ToyotaLocal.cs` și `classify.py` sunt instrumente locale separate. În acest pilot, rezultatele lor nu se trimit automat la server sau la OpenAI.
+- `ToyotaLocal.cs` rămâne disponibil separat. Formularul folosește `classify.py` local, fără apeluri OpenAI.

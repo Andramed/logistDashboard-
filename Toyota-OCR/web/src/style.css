@@ -499,3 +499,32 @@ footer b {
     align-items: flex-start;
   }
 }
+
+.modePicker {
+  display: flex;
+  padding: 4px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  background: #0b1420;
+}
+.modePicker button {
+  flex: 1;
+  background: transparent;
+  border-color: transparent;
+  color: #b4c1d3;
+  font-size: 13px;
+  padding: 10px 6px;
+}
+.modePicker button[aria-pressed="true"] {
+  color: var(--mint);
+  border-color: #305957;
+  background: #183137;
+}
+.localHint,
+.pendingPages {
+  margin: 16px 0 0;
+  overflow-wrap: anywhere;
+}
+.pendingPages {
+  color: #f5c470;
+}

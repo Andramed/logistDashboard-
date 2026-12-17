@@ -51,10 +51,12 @@ def make_review(job,x,usage=None):
     job.usage=usage
     return job
 
-def new_job(mode='demo',job_id='demo-001'):
-    data=SAMPLE.read_bytes()
-    require_sample(data)
-    return Job(id=job_id,revision=1,status='uploaded',page_count=preflight(data),mode=mode,
+def new_job(mode='demo',job_id='demo-001', page_count=None):
+    if page_count is None:
+        data=SAMPLE.read_bytes()
+        require_sample(data)
+        page_count=preflight(data)
+    return Job(id=job_id,revision=1,status='uploaded',page_count=page_count,mode=mode,
                extraction=None,draft=None,issues=[],usage=None,error_code=None,saved_ids=[],operations=[])
 
 def local_review(raw,n):

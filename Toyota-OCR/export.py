@@ -87,12 +87,15 @@ def spec():
     op('get','/imports/{id}/plan','getRoutingPlan',{200:('Plan local de recunoaștere','Plan')})
     op('get','/settings','getSettings',{200:('Setări publice','Settings')})
     op('post','/imports','uploadPdf',{200:('Import existent','Job'),201:('Import creat','Job')},'pdf')
+    paths['/api/v1/toyota/imports']['post']['parameters'] = [
+        {'name':'mode','in':'query','required':False,
+         'schema':{'type':'string','enum':['demo','local_review'],'default':'demo'}}]
     op('get','/imports/{id}','getJob',ok)
     op('get','/imports/{id}/source','getPdf',{200:('Original','pdf')})
     op('post','/imports/{id}/recognize','startRecognition',{202:('Prelucrare','Job')},'Start')
     op('put','/imports/{id}/draft','saveDraft',ok,'Update')
     op('post','/imports/{id}/confirm','confirmImport',ok,'Confirm')
-    return {'openapi':'3.1.0','info':{'title':'Toyota OCR','version':'0.4.0','description':'Contract pilot. Mock local exclusiv pentru PDF-ul fictiv. Backendul privat va necesita autentificare și verificarea proprietarului.'},
+    return {'openapi':'3.1.0','info':{'title':'Toyota OCR','version':'0.5.0','description':'Demo implicit. Dacă settings.local_ocr este activ, mode=local_review permite OCR Windows fără procesare externă. Backendul privat va necesita autentificare și verificarea proprietarului.'},
             'servers':[{'url':'http://127.0.0.1:8765'}],'paths':paths,'components':{'schemas':defs}}
 
 if __name__=='__main__':

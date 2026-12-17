@@ -1,10 +1,14 @@
-"""Importuri Toyota Demo pe disc, într-un singur spațiu local."""
+"""Importuri Toyota pe disc, într-un singur spațiu local."""
 from contextlib import closing, contextmanager
 from pathlib import Path
+import hashlib
 import secrets
 import sqlite3
+from threading import Lock
 
 from domain import Confirm, Job, Problem, Start, Update, issues_for
+from local_recognition import extract
+from pdf_worker import OcrError, process_pdf
 from pilot import SAMPLE_SHA, make_review, new_job, require_sample, sample_result
 from toyota_rules import operations, sync_trailer
 
@@ -18,6 +22,7 @@ class ImportErrorResponse(Exception):
 
 class Store:
     def __init__(self, path: Path):
+        self._ocr_lock = Lock()
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as db:
@@ -50,18 +55,43 @@ class Store:
             raise ImportErrorResponse(404, "NOT_FOUND", "Import inexistent.")
         return Job.model_validate_json(row[0]), row[1]
 
-    def upload(self, pdf):
-        try:
-            require_sample(pdf)
-        except ValueError:
-            raise ImportErrorResponse(422, "DEMO_ONLY", "În simulare se acceptă doar PDF-ul de test.")
+    def upload(self, pdf, mode="demo"):
+        if mode == "demo":
+            try:
+                require_sample(pdf)
+            except ValueError:
+                raise ImportErrorResponse(422, "DEMO_ONLY", "În simulare se acceptă doar PDF-ul de test.")
+            digest, count = SAMPLE_SHA, None
+        elif mode == "local_review":
+            digest = "local:" + hashlib.sha256(pdf).hexdigest()
+            with self.connection() as db:
+                row = db.execute("SELECT job FROM imports WHERE digest=?", (digest,)).fetchone()
+                if row:
+                    return 200, Job.model_validate_json(row[0])
+            try:
+                count = process_pdf(pdf)
+            except OcrError as error:
+                code = str(error)
+                message = {
+                    "NOT_PDF": "Alege un document PDF.",
+                    "INVALID_PDF": "Documentul PDF este deteriorat sau incomplet.",
+                    "LOCKED_PDF": "PDF criptat. Alege o copie fără parolă.",
+                    "PAGE_LIMIT": "Documentul trebuie să conțină între 1 și 100 de pagini.",
+                    "FILE_TOO_LARGE": "Fișierul depășește 10 MiB.",
+                    "PDF_ISOLATION": "Windows nu a permis pornirea procesului izolat pentru PDF.",
+                    "OCR_TIMEOUT": "Verificarea PDF a durat prea mult. Încearcă un fișier mai mic.",
+                }.get(code, "PDF-ul nu a putut fi verificat local.")
+                raise ImportErrorResponse(422, code, message) from None
+        else:
+            raise ImportErrorResponse(422, "INVALID_MODE", "Mod de import necunoscut.")
         with self.connection(write=True) as db:
-            row = db.execute("SELECT job FROM imports WHERE digest=?", (SAMPLE_SHA,)).fetchone()
+            row = db.execute("SELECT job FROM imports WHERE digest=?", (digest,)).fetchone()
             if row:
                 return 200, Job.model_validate_json(row[0])
-            job = new_job(job_id="demo-" + secrets.token_hex(12))
+            prefix = "demo-" if mode == "demo" else "local-"
+            job = new_job(mode, prefix + secrets.token_hex(12), count)
             db.execute("INSERT INTO imports(id,digest,pdf,job) VALUES(?,?,?,?)",
-                       (job.id, SAMPLE_SHA, pdf, job.model_dump_json()))
+                       (job.id, digest, pdf, job.model_dump_json()))
             return 201, job
 
     def get(self, job_id):
@@ -76,18 +106,41 @@ class Store:
             return row[0]
 
     def finish(self, job_id):
+        # Nu ținem tranzacția de scriere deschisă în timpul recunoașterii.
+        job = self.get(job_id)
+        if job.status != "processing":
+            return
+        revision = job.revision
+        if job.mode == "demo":
+            make_review(job, sample_result())
+            self._publish(job, revision)
+            return
+        with self._ocr_lock:
+            if self.get(job_id).revision != revision:
+                return
+            try:
+                rows = process_pdf(self.source(job_id), job.page_count)
+                result, job.ocr_pages = extract(rows, job.page_count)
+                make_review(job, result)
+            except (OcrError, ValueError, TypeError, KeyError, IndexError) as error:
+                job.error_code = str(error) if isinstance(error, OcrError) else "OCR_INVALID"
+                job.status = "failed"
+                job.revision += 1
+            self._publish(job, revision)
+
+    def _publish(self, job, revision):
         with self.connection(write=True) as db:
-            job, _ = self.row(db, job_id)
-            if job.status == "processing":
-                make_review(job, sample_result())
+            current, _ = self.row(db, job.id)
+            if current.status == "processing" and current.revision == revision:
                 db.execute("UPDATE imports SET job=? WHERE id=?", (job.model_dump_json(), job.id))
 
-    def resume(self):
+    def resume(self, local=None):
         with self.connection() as db:
             ids = [row[0] for row in db.execute(
                 "SELECT id FROM imports WHERE json_extract(job,'$.status')='processing'")]
         for job_id in ids:
-            self.finish(job_id)
+            if local is None or (self.get(job_id).mode == "local_review") == local:
+                self.finish(job_id)
 
     def apply(self, job_id, command):
         with self.connection(write=True) as db:
@@ -96,7 +149,11 @@ class Store:
                 return job
             if command.revision != job.revision:
                 raise ImportErrorResponse(409, "STALE_REVISION", "Reîncarcă versiunea curentă.")
-            if isinstance(command, Start) and job.status == "uploaded":
+            if isinstance(command, Start) and (job.status == "uploaded" or
+                    (job.status == "failed" and job.mode == "local_review")):
+                if command.approve_external:
+                    raise ImportErrorResponse(422, "LOCAL_ONLY", "Procesarea externă nu este disponibilă.")
+                job.error_code = None
                 job.status = "processing"
             elif job.status != "review" or isinstance(command, Start):
                 raise ImportErrorResponse(409, "WRONG_STATE", "Acțiune indisponibilă în această stare.")

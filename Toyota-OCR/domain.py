@@ -112,7 +112,16 @@ class Usage(Model):
     input_tokens: int
     output_tokens: int
 
+class OcrPage(Model):
+    page: int
+    rotation: int
+    status: Literal['review','failed']
+    template: Template
+    text: str
+    languages: list[str]
+
 class Job(Model):
+    ocr_pages: list[OcrPage] | None = None
     id: str
     status: Literal['uploaded','processing','review','failed','confirmed']
     revision: int
@@ -127,6 +136,7 @@ class Job(Model):
     operations: list[Operation]
 
 class Settings(Model):
+    local_ocr: bool = False
     mode: Literal['demo','openai_test','private']
     max_bytes: int
     max_pages: int
@@ -346,7 +356,8 @@ def issues_for(x,d,n):
                 if prev and (dt,s.time_from)<prev:
                     add(q+'/time_from','SEQUENCE','Verifică succesiunea datelor și fusurile locale.','review')
                 prev=(dt,s.time_from)
-    if any(not 1<=p<=n for p in d.unassigned_pages) or (covered|set(d.unassigned_pages))!=set(range(1,n+1)):
+    if (covered & set(d.unassigned_pages) or len(set(d.unassigned_pages)) != len(d.unassigned_pages)
+            or (covered | set(d.unassigned_pages)) != set(range(1, n+1))):
         add('/unassigned_pages','COVERAGE','Fiecare pagină trebuie asociată unei comenzi sau marcată separat.')
     if d.unassigned_pages or d.unassigned_notes:
         add('/unassigned_notes','UNASSIGNED','Confirmă separat paginile sau notele neatribuite.','review')

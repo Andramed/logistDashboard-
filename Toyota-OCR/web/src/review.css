@@ -282,3 +282,34 @@
     padding: 8px;
   }
 }
+
+.review .pageIndex {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 15px;
+  border-bottom: 1px solid var(--edge);
+}
+.pageIndex select {
+  width: 100%;
+  min-width: 0;
+}
+.pageIndex .unassigned {
+  max-height: 100px;
+  overflow: auto;
+}
+.pageIndex details {
+  padding: 0;
+}
+.pageIndex pre {
+  max-height: 230px;
+  overflow: auto;
+  line-height: 1.55;
+  color: #c0ccdb;
+}
+
+@media (max-width: 1023px) {
+  .review .emptyOrders {
+    display: none;
+  }
+}

@@ -1,6 +1,6 @@
 # Toyota OCR · primul proiect în Codex
 
-**Următorul task este T02.** Rezultatul urmărit este un ecran în care poți alege PDF-ul fictiv, porni recunoașterea simulată și vedea cele două fișe de pe prima pagină.
+**T02–T06 sunt implementate.** Vezi [proba OCR Windows](../README.md) pentru verificarea fluxului local. Următoarea etapă din plan este T07, recunoașterea AI controlată pe documente sintetice.
 
 ## Cum începi pe Windows
 

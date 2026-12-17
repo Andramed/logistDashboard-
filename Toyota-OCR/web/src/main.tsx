@@ -1,4 +1,4 @@
-import { Receipt } from "./Summary";
+import { count, Receipt } from "./Summary";
 import { lazy, Suspense } from "react";
 import "@fontsource-variable/inter";
 import { useState, useEffect, useRef } from "react";
@@ -24,14 +24,24 @@ import "./style.css";
 
 const sample = "Toyota-DEMO.pdf";
 const key = "toyota.demo";
-type Source = { name: string; size: number; id: string };
+type Source = { local?: boolean; name: string; size: number; id: string };
 function allowed(s: Settings) {
   return (
     s.mode === "demo" && s.external_processing === false && !s.may_incur_cost
   );
 }
 const blocked =
-  "Import blocat. Sunt permise doar simulările Demo fără procesare externă.";
+  "Import blocat. Verifică modul de lucru și dezactivează procesarea externă.";
+const failures: Record<string, string> = {
+  OCR_LANGUAGE:
+    "Instalează componenta OCR Windows pentru engleză sau rusă, apoi reîncearcă.",
+  OCR_ENGINE:
+    "Motorul OCR Windows nu a pornit. Verifică limbile OCR și accesul la Windows PowerShell.",
+  OCR_TIMEOUT:
+    "Recunoașterea a depășit timpul disponibil. Încearcă un PDF mai mic.",
+  OCR_PAGE_COUNT:
+    "Numărul paginilor citite diferă de original. Verifică PDF-ul.",
+};
 const reasons: Record<string, string> = {
   SHARED_PAGE: "Pagină comună",
   TEMPLATE_OR_LINE: "Șablon sau linie",
@@ -43,8 +53,24 @@ function Results({ job }: { job: Job }) {
     <>
       <h2>
         <FileCheck2 />
-        {orders.length} fișe · {pages(job)}
+        {count(orders.length)} · {pages(job)}
       </h2>
+      {!!job.draft?.unassigned_pages.length && (
+        <p className="pendingPages">
+          Pagini neatribuite · {job.draft.unassigned_pages.join(", ")}. Verifică
+          originalul și atribuie paginile manual dacă este cazul.
+        </p>
+      )}
+      {job.ocr_pages?.some((p) => p.status === "failed") && (
+        <p role="alert">
+          OCR nereușit pe paginile{" "}
+          {job.ocr_pages
+            .filter((p) => p.status === "failed")
+            .map((p) => p.page)
+            .join(", ")}
+          . Consultă PDF-ul.
+        </p>
+      )}
       {orders.map((order, i) => {
         const op = job.operations.find((o) => o.order_index === i);
         return (
@@ -54,7 +80,10 @@ function Results({ job }: { job: Job }) {
             </b>
             <div className="fields">
               {Object.entries({
-                Camion: op?.fleet_number || order.truck,
+                Camion:
+                  job.mode === "local_review"
+                    ? order.truck
+                    : op?.fleet_number || order.truck,
                 Linie: op?.line_number || order.route,
                 Remorcă:
                   op?.tour_trailer || op?.current_trailer || order.trailer,
@@ -76,6 +105,7 @@ function pages(job: Job) {
   return job.page_count === 1 ? "1 pagină" : job.page_count + " pagini";
 }
 function App() {
+  const [local, setLocal] = useState(false);
   const [settings, setSettings] = useState<Settings>();
   const [budget, setBudget] = useState<Snapshot | null>();
   const [source, setSource] = useState<Source>();
@@ -118,7 +148,7 @@ function App() {
           e instanceof ToyotaError
             ? e.message
             : e instanceof TypeError
-              ? "Conexiune întreruptă. Verifică serverul Demo."
+              ? "Conexiune întreruptă. Verifică serverul local."
               : (e as Error).message,
         );
     } finally {
@@ -127,17 +157,25 @@ function App() {
     }
   }
   async function show(j: Job) {
-    if (j.mode !== "demo") throw Error(blocked);
+    if (j.mode !== "demo" && j.mode !== "local_review") throw Error(blocked);
+    setLocal(j.mode === "local_review");
     setJob(j);
     if (j.status === "uploaded") {
       const p = await api.plan(j.id, signal);
       if (p.external_call) throw Error(blocked);
       setPlan(p);
     } else if (j.status === "processing") {
-      setBusy("Recunoaștere simulată…");
+      setBusy(
+        j.mode === "local_review"
+          ? "Windows citește paginile…"
+          : "Recunoaștere simulată…",
+      );
       await show(await waitForReview(api, j, signal));
     } else if (j.status === "failed")
-      throw Error("Recunoașterea a eșuat. " + (j.error_code ?? ""));
+      throw Error(
+        failures[j.error_code ?? ""] ??
+          "Recunoașterea a eșuat. " + (j.error_code ?? ""),
+      );
     else void refresh();
   }
   function restore() {
@@ -147,6 +185,7 @@ function App() {
       if (saved) {
         const src: Source = JSON.parse(saved);
         setSource(src);
+        setLocal(!!src.local);
         let current: Job;
         try {
           current = await api.job(src.id, signal);
@@ -162,7 +201,9 @@ function App() {
           setJob(undefined);
           setPlan(undefined);
           setError(
-            "Importul anterior lipsește din baza locală. Alege din nou PDF-ul de test.",
+            src.local
+              ? "Importul lipsește din baza locală. Alege din nou PDF-ul."
+              : "Importul anterior lipsește din baza locală. Alege din nou PDF-ul de test.",
           );
           return;
         }
@@ -203,8 +244,12 @@ function App() {
         );
       if (pdf.size > s.max_bytes)
         throw Error("Fișierul depășește limita permisă.");
-      const j = await api.uploadDemo(pdf, signal);
-      const src = { name: pdf.name, size: pdf.size, id: j.id };
+      if (local && !s.local_ocr) throw Error(blocked);
+      const j = local
+        ? await api.uploadLocal(pdf, signal)
+        : await api.uploadDemo(pdf, signal);
+      if (j.mode !== (local ? "local_review" : "demo")) throw Error(blocked);
+      const src = { local, name: pdf.name, size: pdf.size, id: j.id };
       setSource(src);
       sessionStorage.setItem(key, JSON.stringify(src));
       await show(j);
@@ -264,8 +309,12 @@ function App() {
             Toyota <em>/</em> Import OCR
           </h1>
           <label>
-            <FlaskConical />
-            {settings && !enabled ? "Mod blocat" : "Demo · date fictive"}
+            {local ? <ShieldCheck /> : <FlaskConical />}
+            {settings && !enabled
+              ? "Mod blocat"
+              : local
+                ? "OCR local · Windows"
+                : "Demo · date fictive"}
           </label>
         </div>
         <p>Importă documentele de transport și verifică fișele extrase.</p>
@@ -292,7 +341,8 @@ function App() {
                   </div>
                   <button
                     disabled={!!busy}
-                    aria-label="Elimină fișierul"
+                    aria-label={local ? "Închide importul" : "Elimină fișierul"}
+                    title="Închide importul. Datele rămân salvate local."
                     onClick={() => {
                       sessionStorage.removeItem(key);
                       setSource(undefined);
@@ -314,49 +364,93 @@ function App() {
                     Verifică fișele <ArrowRight />
                   </button>
                 )}
-                {job?.status === "uploaded" && plan && !error && (
+                {((job?.status === "uploaded" && plan && !error) ||
+                  (local && job?.status === "failed")) && (
                   <>
                     <h2>
                       <ScanLine />
                       Plan de recunoaștere
                     </h2>
-                    {plan.items.map((item, i) => (
-                      <article key={i}>
-                        <b>
-                          Pagini · {item.pages.join(", ")} —{" "}
-                          {item.model ?? "Local"}
-                        </b>
+                    {local ? (
+                      <article>
+                        <b>Windows OCR · {pages(job)}</b>
                         <p>
-                          {item.reasons.map((r) => reasons[r] ?? r).join(" · ")}
+                          Procesare pe acest calculator, fără transfer extern și
+                          fără cost API. Verifică fiecare propunere înainte de
+                          confirmare.
                         </p>
-                        Intrare · Se calculează la cerere
-                        <br />
-                        Limită răspuns · {fmt(item.max_output_tokens)} tokeni
                       </article>
-                    ))}
+                    ) : (
+                      plan?.items.map((item, i) => (
+                        <article key={i}>
+                          <b>
+                            Pagini · {item.pages.join(", ")} —{" "}
+                            {item.model ?? "Local"}
+                          </b>
+                          <p>
+                            {item.reasons
+                              .map((r) => reasons[r] ?? r)
+                              .join(" · ")}
+                          </p>
+                          Intrare · Se calculează la cerere
+                          <br />
+                          Limită răspuns · {fmt(item.max_output_tokens)} tokeni
+                        </article>
+                      ))
+                    )}
                     <button
                       className="primary"
                       disabled={!!busy || !enabled}
                       onClick={() =>
                         run("Se pornește…", async () => {
-                          await configure();
+                          const config = await configure();
+                          if (local && !config.local_ocr) throw Error(blocked);
                           await show(
-                            await api.recognizeDemo(
-                              job.id,
-                              job.revision,
-                              signal,
-                            ),
+                            await api.recognize(job.id, job.revision, signal),
                           );
                         })
                       }
                     >
-                      Începe recunoașterea <ArrowRight />
+                      {job.status === "failed"
+                        ? "Reîncearcă OCR"
+                        : "Începe recunoașterea"}{" "}
+                      <ArrowRight />
                     </button>
                   </>
                 )}
               </>
             ) : (
               <>
+                {settings?.local_ocr && (
+                  <div
+                    className="modePicker"
+                    role="group"
+                    aria-label="Mod de import"
+                  >
+                    <button
+                      disabled={!enabled || !!busy}
+                      aria-pressed={!local}
+                      onClick={() => {
+                        setLocal(false);
+                        setError("");
+                      }}
+                    >
+                      <FlaskConical />
+                      Demo
+                    </button>
+                    <button
+                      disabled={!enabled || !!busy}
+                      aria-pressed={local}
+                      onClick={() => {
+                        setLocal(true);
+                        setError("");
+                      }}
+                    >
+                      <ScanLine />
+                      OCR local
+                    </button>
+                  </div>
+                )}
                 <div className={"zone " + (drag ? "drag" : "")}>
                   <div className="paper">
                     <FileText />
@@ -391,20 +485,27 @@ function App() {
                     Alege PDF
                   </button>
                 </div>
-                <div className="sample">
-                  <FileText />
-                  <div>
-                    <b>Document demonstrativ</b>
-                    <small>{sample}</small>
+                {local ? (
+                  <p className="localHint">
+                    Alege un PDF autorizat. Documentul și citirile se păstrează
+                    în baza de date de pe acest calculator.
+                  </p>
+                ) : (
+                  <div className="sample">
+                    <FileText />
+                    <div>
+                      <b>Document demonstrativ</b>
+                      <small>{sample}</small>
+                    </div>
+                    <button
+                      disabled={!enabled || !!busy}
+                      onClick={() => select()}
+                    >
+                      Folosește PDF-ul de test
+                      <ArrowRight />
+                    </button>
                   </div>
-                  <button
-                    disabled={!enabled || !!busy}
-                    onClick={() => select()}
-                  >
-                    Folosește PDF-ul de test
-                    <ArrowRight />
-                  </button>
-                </div>
+                )}
               </>
             )}
             {busy && (
@@ -416,7 +517,7 @@ function App() {
             {error && (
               <div role="alert">
                 {error}
-                {(source || !enabled) && (
+                {(source || !enabled) && job?.status !== "failed" && (
                   <button onClick={restore}>Reia citirea</button>
                 )}
               </div>
@@ -427,8 +528,15 @@ function App() {
         <footer>
           <ShieldCheck />
           <div>
-            <b>Simulare locală</b> · Doar PDF-ul de test este acceptat. Pentru a
-            redeschide importul salvat local, alege din nou același PDF.
+            {local ? (
+              <b>OCR local · fără apeluri AI</b>
+            ) : (
+              <>
+                <b>Simulare locală</b> · Doar PDF-ul de test este acceptat.
+              </>
+            )}{" "}
+            Pentru a redeschide importul salvat local, alege din nou același
+            PDF.
           </div>
         </footer>
       </main>

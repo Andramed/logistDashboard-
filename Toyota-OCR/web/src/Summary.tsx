@@ -50,7 +50,7 @@ export function Summary({
   const warnings = issues.filter((x) => x.level === "review");
   const ready =
     !dirty &&
-    job.mode === "demo" &&
+    (job.mode === "demo" || job.mode === "local_review") &&
     job.status === "review" &&
     included > 0 &&
     !pending &&
@@ -66,10 +66,11 @@ export function Summary({
       const settings = await api.settings();
       if (
         settings.mode !== "demo" ||
+        (job.mode === "local_review" && !settings.local_ocr) ||
         settings.external_processing !== false ||
         settings.may_incur_cost
       )
-        throw Error("Confirmarea necesită modul Demo fără procesare externă.");
+        throw Error("Confirmarea necesită procesare locală.");
       const result = await api.confirm(job.id, {
         revision: job.revision,
         checked_orders: [...checked].sort((a, b) => a - b),
@@ -77,7 +78,7 @@ export function Summary({
       });
       if (
         result.id !== job.id ||
-        result.mode !== "demo" ||
+        result.mode !== job.mode ||
         result.status !== "confirmed" ||
         result.saved_ids.length !== included
       )
@@ -138,7 +139,9 @@ export function Summary({
         <button disabled={busy} onClick={() => edit()}>
           <ArrowLeft /> Înapoi la verificare
         </button>
-        <label>Demo · date fictive</label>
+        <label>
+          {job.mode === "demo" ? "Demo · date fictive" : "OCR local · Windows"}
+        </label>
       </div>
       <h1>Rezumat import Toyota</h1>
       <p>
@@ -240,7 +243,9 @@ export function Summary({
             {busy ? "Se confirmă…" : "Confirmă importul · " + count(included)}
           </button>
           <small>
-            Simulare locală. Nu se creează comenzi reale sau alerte.
+            {job.mode === "demo"
+              ? "Simulare locală. Nu se creează comenzi reale sau alerte."
+              : "Se salvează doar fișele incluse, pe acest calculator. Fără alerte."}
           </small>
         </section>
       </div>
@@ -253,11 +258,12 @@ export function Receipt({ job }: { job: Job }) {
     <div className="receipt" role="status">
       <h2>
         <CheckCircle2 />
-        Simulare finalizată
+        {job.mode === "demo" ? "Simulare finalizată" : "Import local confirmat"}
       </h2>
       <p>
         {count(job.saved_ids.length)}{" "}
-        {job.saved_ids.length === 1 ? "inclusă" : "incluse"} · doar în Demo
+        {job.saved_ids.length === 1 ? "inclusă" : "incluse"} ·{" "}
+        {job.mode === "demo" ? "doar în Demo" : "salvare locală"}
       </p>
       {job.saved_ids.map((id) => (
         <code key={id}>{id}</code>

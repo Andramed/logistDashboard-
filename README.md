@@ -12,6 +12,24 @@ La prima pornire este necesar internet pentru instalarea bibliotecilor. Ulterior
 
 Pentru actualizare, oprește aplicația și rulează `git pull --ff-only` din folderul TransportControlCenter. Repornește PORNESTE.bat.
 
+## Recunoaștere locală în Windows (T06)
+
+1. Oprește o eventuală versiune veche cu Ctrl+C și deschide `PORNESTE.bat`. În pagina de import, alege **OCR local**. Demo rămâne opțiunea implicită.
+2. Apasă **Alege PDF** sau trage o scanare autorizată în pagină. Limita este de 10 MiB și 100 de pagini. Documentele criptate nu sunt acceptate.
+3. Verifică numărul paginilor, apoi apasă **Începe recunoașterea**. Windows citește local în engleză și rusă, în funcție de limbile OCR instalate. Nu se consumă tokeni.
+4. În **Verifică fișele**, compară fiecare propunere cu PDF-ul. La **Pagini neatribuite**, selectează pagina și alege **Adaugă la fișa…** pentru o continuare sau **Fișă nouă pe pag.…** pentru o comandă nouă. Poți lăsa o pagină goală neatribuită și accepta avertismentul în rezumat.
+5. Corectează câmpurile, alege Include sau Exclude, verifică deciziile și salvează ciorna. Confirmarea explicită din rezumat salvează local fișele incluse. Nu se activează alerte.
+
+Pentru o probă fără date reale, după prima pornire rulează o singură dată din directorul principal:
+
+```powershell
+.\Toyota-OCR\.venv\Scripts\python.exe -B .\Toyota-OCR\sample_scan.py
+```
+
+Alege `Toyota-OCR/work/Toyota-T06.pdf`. Prima pagină conține LTM 112, DKV509, GEF 0071 și Check fără oră. A doua este goală. Verifică în special scrisul de mână, zerourile inițiale, orele și separarea comenzilor. OCR-ul propune valori care pot fi greșite.
+
+**Date locale.** La încărcare, PDF-ul se păstrează în `Toyota-OCR/data/imports.sqlite3`. Închiderea importului nu îl șterge. Același PDF redeschide ciorna în modul ales. Folosește un cont Windows și un director cu acces privat.
+
 ## Verificarea fișelor (T03)
 
 După simulare, apasă „Verifică fișele”. Compară documentul cu datele, schimbă „Nr. de bord” în 007 și alege „Include”. Apasă „Salvează ciorna”. După reîncărcare, redeschide verificarea. Numărul corectat și citirea originală trebuie să rămână distincte. Ciorna salvată poate fi redeschisă după repornire.
@@ -43,4 +61,4 @@ Verifică doar prezența valorilor, fără conexiune sau cost:
 .\Toyota-OCR\.venv\Scripts\python.exe -B .\Toyota-OCR\pilot.py api-status
 ```
 
-Interfața T04 rămâne exclusiv Demo. Configurarea cheii nu activează recunoașterea reală. Vezi [documentația modulului](Toyota-OCR/README.md) pentru teste și pornire manuală.
+Demo și OCR local funcționează fără cheie. Configurarea cheii nu activează trimiterea documentelor la OpenAI. Vezi [documentația modulului](Toyota-OCR/README.md) pentru teste și pornire manuală.

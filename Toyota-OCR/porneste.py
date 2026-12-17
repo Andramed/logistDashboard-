@@ -1,4 +1,4 @@
-"""Pornește local serviciile lipsă și deschide interfața Toyota Demo."""
+"""Pornește local serviciile lipsă și deschide interfața Toyota."""
 import hashlib
 from http.client import HTTPConnection, HTTPException
 import json
@@ -59,6 +59,9 @@ def demo_api(port):
                                'și pornește din nou PORNESTE.bat pentru versiunea cu SQLite.')
         if storage != {'storage': 'sqlite'}:
             return False
+        if os.name == "nt" and not settings.get("local_ocr"):
+            raise RuntimeError("Rulează o versiune fără OCR local. Oprește consola veche cu Ctrl+C "
+                               "și repornește PORNESTE.bat.")
     return (isinstance(settings, dict) and settings.get('mode') == 'demo'
             and settings.get('external_processing') is False
             and settings.get('may_incur_cost') is False)

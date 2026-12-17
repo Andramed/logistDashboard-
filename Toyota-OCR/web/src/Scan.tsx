@@ -67,7 +67,10 @@ export function Scan({
       const angle = (rotation + sheet.rotate) % 360;
       const base = sheet.getViewport({ scale: 1, rotation: angle });
       const viewport = sheet.getViewport({
-        scale: ((Math.max(1, width - 24) * zoom) / 100 / base.width) * 2,
+        scale: Math.min(
+          ((Math.max(1, width - 24) * zoom) / 100 / base.width) * 2,
+          6000 / Math.max(base.width, base.height),
+        ),
         rotation: angle,
       });
       const canvas = document.createElement("canvas");
@@ -79,6 +82,8 @@ export function Scan({
       render = sheet.render({ canvas, viewport });
       await render.promise;
     }
+    root.replaceChildren();
+    setError(false);
     paint(pdf).catch(() => {
       if (!stopped) setError(true);
     });

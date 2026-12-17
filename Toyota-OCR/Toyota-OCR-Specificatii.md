@@ -174,7 +174,7 @@ Un `Reading` absent are raw, value și page nule. Pentru o citire ilizibilă, pa
 
 **Flux** · uploaded → processing → review → confirmed. Alternativ, processing → failed. În serviciul privat, recunoașterea poate fi reinițiată explicit din failed după verificarea costului și a erorii. Un timeout de browser nu creează un al doilea job. Simularea locală acoperă traseul nominal și validările. Nu implementează procesare de fundal persistentă.
 
-**Compatibilitate** — În 0.3, `origin` și `time_to` sunt necesare chiar dacă limita de sfârșit este nulă. Pentru date vechi, reverifică imaginea înainte de a stabili zona unei note. Când aceasta nu poate fi stabilită, alege unknown și cere verificare. Regenerează tipurile FE din contract. Modul local_review este folosit doar de comanda locală pentru ciorne, separat de serverul HTTP.
+**Compatibilitate** — În 0.3, `origin` și `time_to` sunt necesare chiar dacă limita de sfârșit este nulă. Pentru date vechi, reverifică imaginea înainte de a stabili zona unei note. Când aceasta nu poate fi stabilită, alege unknown și cere verificare. Regenerează tipurile FE din contract. Din T06, serviciul Windows acceptă și `POST /imports?mode=local_review` dacă `settings.local_ocr` este activ. Fără parametrul mode rămâne activ Demo. Rezultatul local conține indexul `ocr_pages` separat de ciornă.
 
 ### Calculul câmpurilor operaționale
 

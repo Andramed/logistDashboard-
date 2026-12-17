@@ -1,5 +1,6 @@
-"""Serviciu local pentru fluxul Toyota cu PDF fictiv și persistență SQLite."""
+"""Serviciu local pentru fluxul Toyota cu Demo, OCR Windows și persistență SQLite."""
 from contextlib import asynccontextmanager
+import asyncio
 import os
 from pathlib import Path
 import sqlite3
@@ -14,7 +15,7 @@ from budget_panel import panel
 from domain import Confirm, Start, Update
 from local_store import ImportErrorResponse, Store
 from pilot import SETTINGS, sample_result
-from routing import plan
+from routing import Plan, decision, plan
 
 BASE = "/api/v1/toyota"
 HOSTS = {"localhost:8765", "127.0.0.1:8765"}
@@ -47,8 +48,12 @@ def create_app(directory):
 
     @asynccontextmanager
     async def lifespan(app):
-        store.resume()
-        yield
+        store.resume(local=False)
+        recovery = asyncio.create_task(asyncio.to_thread(store.resume, local=True))
+        try:
+            yield
+        finally:
+            await recovery
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -72,7 +77,7 @@ def create_app(directory):
 
     @app.get(BASE + "/settings")
     def settings():
-        return SETTINGS
+        return SETTINGS.model_copy(update={"local_ocr": os.name == "nt"})
 
     @app.get(BASE + "/storage")
     def storage():
@@ -95,8 +100,10 @@ def create_app(directory):
             "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"})
 
     @app.post(BASE + "/imports")
-    def upload(data: bytes = Depends(body)):
-        status, job = store.upload(data)
+    def upload(data: bytes = Depends(body), mode: str = "demo"):
+        if mode == "local_review" and os.name != "nt":
+            raise ImportErrorResponse(422, "OCR_WINDOWS_REQUIRED", "OCR local necesită Windows.")
+        status, job = store.upload(data, mode)
         return JSONResponse(job.model_dump(), status_code=status)
 
     @app.get(BASE + "/imports/{job_id}")
@@ -105,7 +112,11 @@ def create_app(directory):
 
     @app.get(BASE + "/imports/{job_id}/plan")
     def get_plan(job_id: str):
-        return plan(store.get(job_id).extraction or sample_result())
+        job = store.get(job_id)
+        if job.mode == "local_review":
+            return Plan(basis="original_ocr", external_call=False, items=[
+                decision("local", range(1, job.page_count + 1), [], ["WINDOWS_OCR"])])
+        return plan(job.extraction or sample_result())
 
     @app.get(BASE + "/imports/{job_id}/source")
     def source(job_id: str):
