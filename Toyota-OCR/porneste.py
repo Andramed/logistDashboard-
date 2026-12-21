@@ -87,8 +87,9 @@ def already_running(port, identify):
 
 def main():
     os.chdir(ROOT)
-    for name in ('OPENAI_API_KEY', 'OPENAI_PROJECT_ID'):
-        os.environ.pop(name, None)
+    for name in list(os.environ):
+        if name.upper().startswith(('OPENAI_', 'VITE_OPENAI_')):
+            os.environ.pop(name, None)
     os.environ['TOYOTA_OCR_DATA'] = str(ROOT / 'data')
     backend = already_running(BACKEND, demo_api)
     frontend = already_running(FRONTEND, toyota_ui)

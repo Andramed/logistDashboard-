@@ -271,7 +271,7 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
           "route",
         )}
         {field(
-          "Referință comandă",
+          "Referință order",
           o.order_ref,
           r?.order_ref,
           (d, v) => (d.order_ref = v),

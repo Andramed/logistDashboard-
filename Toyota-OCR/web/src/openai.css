@@ -1,0 +1,132 @@
+.aiInfo,
+.aiUsage {
+  background: #142335;
+  border: 1px solid #31445a;
+  border-radius: 13px;
+  padding: 16px 18px;
+  overflow-wrap: anywhere;
+  margin: 0 0 19px;
+}
+.aiInfo small,
+.aiUsage small,
+.aiPlan p {
+  line-height: 1.55;
+  margin-top: 7px;
+}
+.aiInfo b svg,
+.aiUsage b svg,
+.aiUsage strong {
+  color: var(--mint);
+}
+.aiLine,
+.aiPages,
+.aiPlan h2,
+.aiConsent {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.aiLine {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.aiLine button {
+  font-size: 12px;
+  padding: 9px 12px;
+}
+.aiUsage {
+  margin-top: 18px;
+  background: #10272f;
+  border-color: #1b5150;
+}
+.aiUsage > div + div {
+  border-top: 1px solid #20404b;
+  margin-top: 10px;
+  padding-top: 5px;
+}
+.aiPages {
+  padding: 3px;
+  margin: 13px -3px;
+  flex-wrap: wrap;
+  max-height: 185px;
+  overflow: auto;
+}
+.aiPages button {
+  min-width: 40px;
+  color: #c0cddd;
+  background: #192738;
+  border-color: #35465e;
+}
+.aiPages button[aria-pressed="true"] {
+  color: #06251f;
+  background: var(--mint);
+  border-color: var(--mint);
+}
+.aiPlan {
+  margin-top: 24px;
+}
+.aiPlan .aiInfo {
+  margin: 14px 0;
+}
+.aiPlan .aiInfo p {
+  font-size: 13px;
+  color: #d4dfea;
+}
+.aiConsent {
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 14px;
+  line-height: 1.55;
+  cursor: pointer;
+  margin-top: 14px;
+}
+.aiConsent input {
+  accent-color: var(--mint);
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+.orderNotes {
+  margin-top: 14px;
+  border-top: 1px solid #31445a;
+  padding-top: 10px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.orderNotes > div + div {
+  margin-top: 9px;
+}
+.aiPreview {
+  width: 100%;
+  display: block;
+  margin-top: 12px;
+  border-radius: 6px;
+}
+.extend {
+  margin: 16px auto 0;
+}
+.modePicker {
+  flex-wrap: wrap;
+}
+.modePicker button {
+  min-width: 76px;
+}
+@media (max-width: 480px) {
+  .modePicker button {
+    font-size: 12px;
+    padding: 10px 3px;
+    gap: 4px;
+  }
+  .modePicker svg {
+    width: 15px;
+    height: 15px;
+  }
+  .aiLine button {
+    width: 100%;
+  }
+  .aiInfo,
+  .aiUsage {
+    padding: 14px;
+  }
+}

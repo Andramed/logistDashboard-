@@ -23,5 +23,12 @@ export default defineConfig({
       port: 8766,
     },
     { command: "npm run dev -- --mode e2e", url: "http://127.0.0.1:5174" },
+    {
+      command:
+        "npm run build && cd .. && " +
+        python +
+        " -B ui_test_server.py --private",
+      port: 8767,
+    },
   ],
 });

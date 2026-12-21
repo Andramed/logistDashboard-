@@ -1,64 +1,52 @@
-# Transport Control Center · Toyota
+# Transport Control Center · Ordere Toyota
 
-Pe Windows instalează Git, Python 3.12 și Node.js 24. În PowerShell, din folderul în care dorești să păstrezi proiectul, rulează o singură dată:
+Un **order** este documentul de transport. Poate ocupa mai multe pagini. Pe o pagină pot apărea mai multe **ordere**. Aplicația propune datele, iar dispecerul le verifică și decide ce salvează.
 
-```powershell
-git clone -b main https://github.com/Andramed/logistDashboard-.git TransportControlCenter
-cd TransportControlCenter
-.\PORNESTE.bat
-```
+## Primul order cu OpenAI pe Windows
 
-La prima pornire este necesar internet pentru instalarea bibliotecilor. Ulterior, dublu clic pe PORNESTE.bat. Păstrează consola deschisă. Dacă browserul nu pornește automat, deschide http://127.0.0.1:5173/toyota/import și alege „Folosește PDF-ul de test”, apoi „Începe recunoașterea”. Rezultatul este simulat. Oprește cu Ctrl+C.
+1. Oprește versiunea veche cu **Ctrl+C** în consolă. Extrage arhiva într-un folder privat, de exemplu `C:\TransportControlCenter-OpenAI`. Deschide folderul extras.
+2. Dacă ai configurat deja `OPENAI_API_KEY` în Windows, aplicația o citește la pornire. Dacă cheia este în vechiul `Toyota-OCR\.env`, copiază **doar pe calculatorul tău** acel fișier în noul folder `Toyota-OCR`. Nu trimite cheia, fișierul sau capturi ale consolei.
+3. Deschide **PORNESTE-OPENAI.bat**. La prima pornire, Python instalează bibliotecile. Lasă consola deschisă. Browserul se deschide automat în modul **OpenAI · ordere**. Dacă nu se deschide, folosește linkul complet din consolă. Linkul este privat și se schimbă la fiecare pornire.
+4. Apasă **Verifică accesul**. La succes apare **Acces la model verificat**. Butonul consultă modelul prin API fără să trimită documente. Soldul și permisiunea de generare se verifică separat.
+5. Apasă **Alege PDF**. Alege un PDF pe care ai voie să îl trimiți proiectului tău OpenAI. Pentru prima probă, selectează **o singură pagină cu un order complet**. Prima pagină este preselectată. O poți deselecta. Deschide **Vezi imaginile**.
+6. Verifică ce este vizibil, proiectul privat și posibilul cost API. Dacă ești de acord, bifează acordul și apasă **Trimite la OpenAI · 1 pagină**. Abia atunci pleacă imaginea. Lasă aplicația să termine.
+7. În rezultate verifică **Consum raportat de OpenAI**, numărul paginilor analizate și propunerile. Deschide **Verifică orderele** și apoi **Ce a citit OpenAI**. Compară textul, calitatea propusă și interpretarea cu pagina indicată înainte să corectezi. Pentru prima probă te poți opri după **Salvează ciorna**.
 
-Pentru actualizare, oprește aplicația și rulează `git pull --ff-only` din folderul TransportControlCenter. Repornește PORNESTE.bat.
+**Important pentru documente reale.** Folosește un proiect API autorizat de companie, cu [partajarea voluntară dezactivată](https://platform.openai.com/settings/organization/data-controls/sharing). Tot ce este vizibil în imaginea paginii, inclusiv datele de contact și tarifele, ajunge la OpenAI. Pregătește o copie anonimizată când este necesar. Alegerea fișierului și previzualizarea rămân locale. După acord, serverul trimite imaginile pentru numărarea tokenilor și, dacă bugetul permite, pentru recunoaștere. Aplicația cere `store=false`. Se aplică politica de păstrare a datelor din proiectul tău.
 
-## Recunoaștere locală în Windows (T06)
+## Ce verifici pe primul order
 
-1. Oprește o eventuală versiune veche cu Ctrl+C și deschide `PORNESTE.bat`. În pagina de import, alege **OCR local**. Demo rămâne opțiunea implicită.
-2. Apasă **Alege PDF** sau trage o scanare autorizată în pagină. Limita este de 10 MiB și 100 de pagini. Documentele criptate nu sunt acceptate.
-3. Verifică numărul paginilor, apoi apasă **Începe recunoașterea**. Windows citește local în engleză și rusă, în funcție de limbile OCR instalate. Nu se consumă tokeni.
-4. În **Verifică fișele**, compară fiecare propunere cu PDF-ul. La **Pagini neatribuite**, selectează pagina și alege **Adaugă la fișa…** pentru o continuare sau **Fișă nouă pe pag.…** pentru o comandă nouă. Poți lăsa o pagină goală neatribuită și accepta avertismentul în rezumat.
-5. Corectează câmpurile, alege Include sau Exclude, verifică deciziile și salvează ciorna. Confirmarea explicită din rezumat salvează local fișele incluse. Nu se activează alerte.
+| Ce compari cu originalul | Ce trebuie să rămână corect |
+|---|---|
+| Ordere și pagini | Fiecare order are paginile sale. Două ordere cu același camion rămân distincte. |
+| Camion și linie | Compania, numărul de bord și sufixul liniei, inclusiv zerourile inițiale. |
+| Remorcă | GEF 1 este actuală. GEF 2 este următoarea. GEF simplu și CEV indică remorca turei. |
+| Colțurile superioare | Păstrează formularea originală și etapele, inclusiv notele în rusă. Instrucțiunile din colț au prioritate. |
+| Ore și opriri | „Check” fără oră rămâne fără oră. „До” indică un termen-limită. Orele anulate din programul de jos rămân doar în original. |
 
-Pentru o probă fără date reale, după prima pornire rulează o singură dată din directorul principal:
+Notează separat ce a fost citit greșit, ce a fost interpretat greșit și ce a fost inventat. Verifică și dacă lipsesc ordere. Poți folosi tabelul de evaluare din pachet fără să introduci date din document. **O singură probă nu stabilește precizia pe alte ordere.** Corecțiile salvează ciorna locală. Ele nu antrenează automat un model.
 
-```powershell
-.\Toyota-OCR\.venv\Scripts\python.exe -B .\Toyota-OCR\sample_scan.py
-```
+## Continuă importul și salvează
 
-Alege `Toyota-OCR/work/Toyota-T06.pdf`. Prima pagină conține LTM 112, DKV509, GEF 0071 și Check fără oră. A doua este goală. Verifică în special scrisul de mână, zerourile inițiale, orele și separarea comenzilor. OCR-ul propune valori care pot fi greșite.
+- PDF-ul poate avea 1–100 de pagini, maximum 10 MiB, fără parolă. Poți selecta **1–3 pagini pe trimitere**. Alege împreună paginile unui order. Pentru mai multe pagini, verifică legăturile manual. În **Organizează orderele** poți separa, reuni sau reordona propunerile.
+- Pentru continuare, apasă **Salvează ciorna**, apoi **Import** și **Analizează alte pagini**. Paginile analizate cu succes și cele atribuite manual sunt scoase din selecție. O selecție nouă cere un acord nou. Pentru pagini neatribuite folosește **Adaugă la orderul …** sau **Order nou pe pag. …**.
+- Pentru fiecare order alege **Include** sau **Exclude** și apasă **Am verificat orderul**. Acest marcaj verifică decizia de import. Sarcina „Check” din tură rămâne separată. O corecție anulează verificarea respectivă. Reorganizarea sau redeschiderea impune reverificarea deciziilor.
+- Salvează ciorna, apoi deschide **Rezumat**. Revino la câmpurile cu erori. Acceptă avertismentele după ce ai consultat originalul. **Confirmă importul** numai după ce ai terminat toate paginile. Confirmarea închide importul și salvează local doar orderele incluse. Nu pornește alerte și nu contactează șoferii.
+- După reîncărcare sau repornire, alege același PDF în același mod pentru a redeschide importul. Nu se repetă automat trimiterea la OpenAI. La un conflict între file, verifică diferențele înainte de a încărca versiunea nouă sau de a înlocui o ciornă.
 
-**Date locale.** La încărcare, PDF-ul se păstrează în `Toyota-OCR/data/imports.sqlite3`. Închiderea importului nu îl șterge. Același PDF redeschide ciorna în modul ales. Folosește un cont Windows și un director cu acces privat.
+## Cheie, buget și erori
 
-## Verificarea fișelor (T03)
+- Pachetul cu interfața compilată necesită Python 3.12 pe Windows 64-bit, un browser actual și internet. La rularea din surse sau recompilare se folosește și Node.js 24. Prima pornire creează `Toyota-OCR\.env` din `.env.example` dacă lipsește.
+- Cheia este citită de server. Folosește `OPENAI_API_KEY` și, opțional, `OPENAI_PROJECT_ID`. Dacă ai și un proiect de test, configurează separat `OPENAI_PRIVATE_API_KEY` și, la nevoie, `OPENAI_PRIVATE_PROJECT_ID`. Perechea privată are prioritate. Pentru același nume, variabila Windows are prioritate față de `.env`. Nu folosi prefixul `VITE_`. Repornește după orice modificare.
+- **Cheia lipsește** sau **401**. Verifică fișierul `.env` din folderul pe care l-ai pornit, extensia ascunsă `.txt` și proiectul cheii. **403** sau **404**. Verifică accesul la model și drepturile de citire a modelelor și de utilizare a Responses API. O cheie restricționată poate să nu permită verificarea accesului.
+- **429**, timeout sau răspuns incomplet. Consultă [Usage](https://platform.openai.com/usage), soldul și limitele proiectului API înainte de a relua. Un răspuns incomplet poate consuma tokeni. La stare necunoscută, rezervarea locală rămâne activă. **Reia citirea** verifică starea salvată. Numai un nou acord și o nouă trimitere pornesc altă analiză.
+- **Buget zilnic** arată plafonul local de tokeni. Nu garantează credit disponibil sau gratuitate. Abonamentul ChatGPT și facturarea API sunt separate.
+- Dacă portul 8765 este ocupat, oprește consola veche cu **Ctrl+C** înainte de a deschide lansatorul. Dacă sesiunea a expirat, folosește linkul ferestrei de pornire curente.
 
-După simulare, apasă „Verifică fișele”. Compară documentul cu datele, schimbă „Nr. de bord” în 007 și alege „Include”. Apasă „Salvează ciorna”. După reîncărcare, redeschide verificarea. Numărul corectat și citirea originală trebuie să rămână distincte. Ciorna salvată poate fi redeschisă după repornire.
+## Păstrarea datelor și modul local
 
-„Am verificat fișa” marchează decizia doar în ecranul deschis. Verificarea nu închide o sarcină Check. Reorganizarea fișelor resetează marcajele. La separarea unei pagini comune, corectează datele copiate pe ambele fișe. Salvează pentru actualizarea interpretării Toyota. La conflict poți păstra ciorna locală integral sau încărca versiunea de pe server. Compară diferențele înainte de a salva.
+PDF-urile, citirile, ciornele și orderele confirmate rămân în `Toyota-OCR\data\imports.sqlite3`. Consumul local se află în `Toyota-OCR\data\tokens.sqlite3`. Închiderea importului nu șterge datele. Păstrează folderul într-un cont Windows privat, protejat. Dacă instalezi într-un folder nou, istoricul rămâne în folderul vechi. Pentru mutarea istoricului oprește ambele versiuni, păstrează o copie de siguranță și transferă întregul folder `data` numai într-o destinație goală.
 
-## Rezumat și confirmare Demo (T04)
+**PORNESTE.bat** deschide aplicația locală pe `http://127.0.0.1:5173/toyota/import`. Necesită și Node.js 24. **OCR local** folosește componentele Windows pentru engleză sau rusă. **Demo** acceptă doar exemplul fictiv. Ambele funcționează fără cheie și fără trimitere la OpenAI. Pentru o probă Windows fără date reale, rulează din PowerShell, după prima pornire, `.\Toyota-OCR\.venv\Scripts\python.exe -B .\Toyota-OCR\sample_scan.py`. Alege `Toyota-OCR/work/Toyota-T06.pdf` în **OCR local** și apasă **Începe recunoașterea**. Prima pagină are LTM 112, DKV509, GEF 0071 și Check fără oră. A doua este goală.
 
-1. În „Verifică fișele”, alege „Include” pe prima fișă și apasă „Am verificat fișa”. Selectează a doua fișă, alege „Exclude” și verifică și această decizie.
-2. Apasă „Salvează ciorna”, apoi „Rezumat”. Dacă ai modificări nesalvate, revino la verificare pentru a le salva. O corecție anulează verificarea fișei respective.
-3. Apasă pe un mesaj de eroare pentru a reveni la fișa și câmpul afectat. După corectare, verifică din nou decizia și salvează ciorna. Consultă PDF-ul înainte de a accepta explicit avertismentele în rezumat.
-4. Apasă „Confirmă importul · 1 fișă”. Numai după confirmarea serverului apare „Simulare finalizată” cu un singur ID Demo. Fișa exclusă nu primește ID. La pierderea conexiunii reîncarcă pagina pentru a verifica starea.
-
-## Stocare locală (T05)
-
-PORNESTE.bat pornește serviciul FastAPI. Documentul fictiv, citirea originală, ciorna salvată și fișele confirmate sunt păstrate în `Toyota-OCR/data/imports.sqlite3`. Același PDF redeschide același import, inclusiv după repornirea calculatorului. Confirmarea creează câte o înregistrare pentru fiecare fișă inclusă. Întreruperea unei tranzacții anulează toate scrierile din acea confirmare.
-
-**Probă locală:** modifică numărul de bord, apasă „Salvează ciorna”, oprește aplicația cu Ctrl+C și repornește-o. Într-o filă nouă, alege același PDF și verifică numărul salvat. Bifele de verificare a deciziilor se refac în noua sesiune.
-
-La actualizarea de la T04, oprește vechea consolă înainte de prima pornire. Persistența începe cu importurile făcute în T05.
-
-## Configurare OpenAI opțională
-
-Prima pornire creează Toyota-OCR/.env din .env.example dacă lipsește. Editează local cu Notepad. Completează OPENAI_API_KEY și OPENAI_PROJECT_ID cu valorile proiectului de test. Nu folosi prefixul VITE_, nu trimite fișierul și nu îl adăuga în Git. Variabilele deja definite în sistem au prioritate.
-
-Verifică doar prezența valorilor, fără conexiune sau cost:
-
-```powershell
-.\Toyota-OCR\.venv\Scripts\python.exe -B .\Toyota-OCR\pilot.py api-status
-```
-
-Demo și OCR local funcționează fără cheie. Configurarea cheii nu activează trimiterea documentelor la OpenAI. Vezi [documentația modulului](Toyota-OCR/README.md) pentru teste și pornire manuală.
+Pentru dezvoltare și actualizare din surse, vezi [documentația modulului](Toyota-OCR/README.md) și [stadiul proiectului](Toyota-OCR/START-CODEX.md).

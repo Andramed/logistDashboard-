@@ -50,4 +50,4 @@ const result = await api.confirm(review.id, confirm);
 assert.equal(result.status, "confirmed");
 assert.equal(result.saved_ids.length, 1);
 assert.deepEqual((await api.confirm(review.id, confirm)).saved_ids, result.saved_ids);
-console.log("OK · 9 rute prin HTTP local. 1 pagină, 2 fișe, 1 inclusă. Fără apeluri AI.");
+console.log("OK · 9 rute prin HTTP local. 1 pagină, 2 ordere, 1 inclus. Fără apeluri AI.");

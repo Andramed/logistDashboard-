@@ -34,7 +34,7 @@ test("PDF fals, dublu clic, reluare GET, rezultat și reîncărcare", async ({
   await page.route(/\/imports\/[^/]+$/, (route) => route.abort(), { times: 1 });
   await page.getByText(start).dblclick();
   await page.getByText("Reia citirea").click();
-  await expect(page.getByText("2 fișe · 1 pagină")).toBeVisible();
+  await expect(page.getByText("2 ordere · 1 pagină")).toBeVisible();
   await page.reload();
   await expect(page.locator("article")).toHaveCount(2);
   expect(starts).toBe(1);
@@ -62,7 +62,7 @@ test("mobil, buget indisponibil și drag and drop", async ({ page }) => {
     Array.from(readFileSync("../examples/Toyota-DEMO.pdf")),
   );
   await page.dispatchEvent(".zone", "drop", { dataTransfer });
-  await expect(page.getByText("2 fișe · 1 pagină")).toBeVisible();
+  await expect(page.getByText("2 ordere · 1 pagină")).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);

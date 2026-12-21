@@ -6,13 +6,26 @@ import {
   AlertTriangle,
   ShieldCheck,
 } from "lucide-react";
-import { api, ToyotaError } from "./api/toyota";
+import {
+  analyzedPages,
+  api,
+  modeAllowed,
+  modeName,
+  ToyotaError,
+} from "./api/toyota";
 import type { Job, Draft, Issue } from "./api/contract";
 import "./summary.css";
 
-const labels = { include: "Inclusă", exclude: "Exclusă", pending: "De decis" };
+const labels = { include: "Inclus", exclude: "Exclus", pending: "De decis" };
 export function count(n: number) {
-  return n + (n === 1 ? " fișă" : " fișe");
+  return (
+    n +
+    (n === 1
+      ? " order"
+      : n % 100 >= 20 || (n > 0 && n % 100 === 0)
+        ? " de ordere"
+        : " ordere")
+  );
 }
 
 type Props = {
@@ -44,13 +57,14 @@ export function Summary({
   const included = orders.filter((d) => d.decision === "include").length;
   const excluded = orders.filter((d) => d.decision === "exclude").length;
   const pending = orders.length - included - excluded;
+  const analyzed = analyzedPages(job).size;
   // Server issues refer only to the last saved order indices.
   const issues = dirty ? [] : job.issues;
   const blocks = issues.filter((x) => x.level === "block");
   const warnings = issues.filter((x) => x.level === "review");
   const ready =
     !dirty &&
-    (job.mode === "demo" || job.mode === "local_review") &&
+    job.mode !== "openai_test" &&
     job.status === "review" &&
     included > 0 &&
     !pending &&
@@ -64,13 +78,8 @@ export function Summary({
     report("");
     try {
       const settings = await api.settings();
-      if (
-        settings.mode !== "demo" ||
-        (job.mode === "local_review" && !settings.local_ocr) ||
-        settings.external_processing !== false ||
-        settings.may_incur_cost
-      )
-        throw Error("Confirmarea necesită procesare locală.");
+      if (!modeAllowed(settings, job.mode))
+        throw Error("Verifică disponibilitatea serverului local.");
       const result = await api.confirm(job.id, {
         revision: job.revision,
         checked_orders: [...checked].sort((a, b) => a - b),
@@ -126,7 +135,7 @@ export function Summary({
         onClick={() => edit(i, match?.[3] ?? "decision")}
       >
         <span>
-          {match ? "Fișa " + (i + 1) + " · " : ""}
+          {match ? "Orderul " + (i + 1) + " · " : ""}
           {x.message}
         </span>
         <ArrowRight />
@@ -139,15 +148,21 @@ export function Summary({
         <button disabled={busy} onClick={() => edit()}>
           <ArrowLeft /> Înapoi la verificare
         </button>
-        <label>
-          {job.mode === "demo" ? "Demo · date fictive" : "OCR local · Windows"}
-        </label>
+        <label>{modeName(job.mode)}</label>
       </div>
       <h1>Rezumat import Toyota</h1>
       <p>
         {job.page_count} {job.page_count === 1 ? "pagină" : "pagini"} ·{" "}
-        {count(orders.length)} · {checked.length} din {orders.length} verificate
+        {count(orders.length)} · Decizii verificate · {checked.length} din{" "}
+        {orders.length}
       </p>
+      {job.mode === "private" && analyzed < job.page_count && (
+        <p className="pendingPages">
+          OpenAI a analizat {analyzed} din {job.page_count} pagini. Verifică
+          restul în original sau revino la import și analizează alte pagini.
+          După confirmare nu mai poți adăuga pagini la acest import.
+        </p>
+      )}
       <div className="totals">
         {Object.entries({
           Incluse: included,
@@ -164,7 +179,7 @@ export function Summary({
       </div>
       <div className="summaryGrid">
         <section>
-          <h2>Decizii pe fișe</h2>
+          <h2>Decizii pentru ordere</h2>
           {orders.map((d, i) => (
             <button
               disabled={busy}
@@ -183,7 +198,7 @@ export function Summary({
               <div>
                 {labels[d.decision]}
                 <small>
-                  {checked.includes(i) ? "Verificată" : "De verificat"}
+                  {checked.includes(i) ? "Verificat" : "De verificat"}
                 </small>
               </div>
               <ArrowRight />
@@ -204,10 +219,12 @@ export function Summary({
           {dirty && (
             <p role="alert">Salvează ciorna pentru a actualiza validările.</p>
           )}
-          {!included && <p>Include cel puțin o fișă.</p>}
-          {pending > 0 && <p>Alege Include sau Exclude pentru fiecare fișă.</p>}
+          {!included && <p>Include cel puțin un order.</p>}
+          {pending > 0 && (
+            <p>Alege Include sau Exclude pentru fiecare order.</p>
+          )}
           {checked.length !== orders.length && (
-            <p>Verifică fiecare decizie, inclusiv fișele excluse.</p>
+            <p>Verifică fiecare decizie, inclusiv orderele excluse.</p>
           )}
           {!!blocks.length && (
             <>
@@ -244,8 +261,8 @@ export function Summary({
           </button>
           <small>
             {job.mode === "demo"
-              ? "Simulare locală. Nu se creează comenzi reale sau alerte."
-              : "Se salvează doar fișele incluse, pe acest calculator. Fără alerte."}
+              ? "Simulare locală. Nu se creează ordere reale sau alerte."
+              : "Se salvează doar orderele incluse, pe acest calculator. Fără alerte."}
           </small>
         </section>
       </div>
@@ -262,7 +279,7 @@ export function Receipt({ job }: { job: Job }) {
       </h2>
       <p>
         {count(job.saved_ids.length)}{" "}
-        {job.saved_ids.length === 1 ? "inclusă" : "incluse"} ·{" "}
+        {job.saved_ids.length === 1 ? "inclus" : "incluse"} ·{" "}
         {job.mode === "demo" ? "doar în Demo" : "salvare locală"}
       </p>
       {job.saved_ids.map((id) => (

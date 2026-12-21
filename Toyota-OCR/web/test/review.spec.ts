@@ -8,12 +8,12 @@ async function open(page: Page, fixture?: Job) {
   await page.getByText("Folosește PDF-ul de test").click();
   await page
     .locator("button.primary")
-    .filter({ hasText: /Începe recunoașterea|Verifică fișele/ })
+    .filter({ hasText: /Începe recunoașterea|Verifică orderele/ })
     .first()
     .waitFor();
   if (await page.getByText("Începe recunoașterea").isVisible())
     await page.getByText("Începe recunoașterea").click();
-  await page.getByText("Verifică fișele", { exact: true }).click();
+  await page.getByText("Verifică orderele", { exact: true }).click();
   await expect(page.getByLabel("Nr. de bord", { exact: true })).toBeVisible();
 }
 test("salvare și redeschidere, original, verificare și conflict", async ({
@@ -22,10 +22,10 @@ test("salvare și redeschidere, original, verificare și conflict", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
   await expect(page.locator("canvas")).toBeVisible();
-  await page.getByText("Am verificat fișa").click();
+  await page.getByText("Am verificat orderul").click();
   const fleet = page.getByLabel("Nr. de bord", { exact: true });
   await fleet.fill("007");
-  await expect(page.getByText("Am verificat fișa")).toHaveAttribute(
+  await expect(page.getByText("Am verificat orderul")).toHaveAttribute(
     "aria-pressed",
     "false",
   );
@@ -33,7 +33,7 @@ test("salvare și redeschidere, original, verificare și conflict", async ({
   await page.getByText("Salvează ciorna").click();
   await expect(page.getByText(/Ciornă salvată/)).toBeVisible();
   await page.reload();
-  await page.getByText("Verifică fișele", { exact: true }).click();
+  await page.getByText("Verifică orderele", { exact: true }).click();
   await expect(fleet).toHaveValue("007");
   await expect(page.getByText("Camion citit · DEMO-T01")).toBeVisible();
   await fleet.fill("003");
@@ -102,18 +102,18 @@ test("structură, decizii și anularea programului de jos", async ({ page }) => 
   await expect(
     page.getByText("Program de verificat", { exact: true }),
   ).toBeVisible();
-  await page.getByText("Am verificat fișa").click();
-  await page.getByText(/Organizează fișele/).click();
+  await page.getByText("Am verificat orderul").click();
+  await page.getByText(/Organizează orderele/).click();
   await page.getByRole("button", { name: "Jos", exact: true }).click();
   await expect(page.getByText(/0 verificate/)).toBeVisible();
   await save();
   await page.reload();
-  await page.getByText("Verifică fișele", { exact: true }).click();
+  await page.getByText("Verifică orderele", { exact: true }).click();
   await expect(page.getByText("Camion citit · DEMO-T02")).toBeVisible();
   await page.getByRole("button", { name: "Exclude", exact: true }).click();
-  await page.getByLabel("Filtrează fișele").selectOption("exclude");
+  await page.getByLabel("Filtrează orderele").selectOption("exclude");
   await expect(page.locator(".sheet")).toHaveCount(1);
-  await page.getByText(/Organizează fișele/).click();
+  await page.getByText(/Organizează orderele/).click();
   await page.getByRole("button", { name: "Separă" }).click();
   await expect(page.locator(".sheet")).toHaveCount(3);
   await page.locator(".sheet").first().click();
@@ -128,7 +128,7 @@ test("T04 · blocaje, corectare, acceptare, confirmare unică și reluare", asyn
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const submit = page.getByRole("button", { name: /Confirmă importul/ });
-  const verify = button("Am verificat fișa");
+  const verify = button("Am verificat orderul");
   const save = async () => {
     await button("Salvează ciorna").click();
     await expect(page.getByText(/Ciornă salvată/)).toBeVisible();
@@ -207,7 +207,7 @@ test("T04 · blocaje, corectare, acceptare, confirmare unică și reluare", asyn
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
-  await expect(page.getByText("Verifică fișele", { exact: true })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByText("Verifică orderele", { exact: true }),
+  ).toHaveCount(0);
 });

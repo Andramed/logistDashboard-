@@ -1,7 +1,27 @@
-import type { Confirm, Draft, Job, Plan, Problem, Settings, Snapshot, Start, Update } from "./contract";
+import type { Confirm, Draft, Job, OpenAIAccess, Plan, Problem, Settings, Snapshot, Start, Update } from "./contract";
 
 export const API_ROOT = "/api/v1/toyota";
 const SAMPLE_SHA = "7087ff0083f44a470e6185952f61af157c09ad61d5f0f61cc6ceb90afa6d8a32";
+
+export type ImportMode = Exclude<Job["mode"], "openai_test">;
+
+export function modeAllowed(s: Settings, mode: Job["mode"]) {
+  const online = s.mode === "private" && s.external_processing === true &&
+    s.may_incur_cost === true && !!s.openai_model && !!s.openai_max_pages;
+  const offline = s.mode === "demo" && s.external_processing === false && !s.may_incur_cost;
+  if (!online && !offline) return false;
+  return mode === "demo" || (mode === "local_review" && !!s.local_ocr) ||
+    (mode === "private" && online);
+}
+
+export function analyzedPages(job: Job): Set<number> {
+  return new Set(job.openai_batches?.flatMap((b) => b.error_code ? [] : b.pages));
+}
+
+export function modeName(mode: Job["mode"]) {
+  if (mode === "private") return "OpenAI · ordere";
+  return mode === "local_review" ? "OCR local · Windows" : "Demo · date fictive";
+}
 
 export class ToyotaError extends Error {
   status: number;
@@ -41,8 +61,11 @@ type Fetcher = (url: string, options: RequestInit) => Promise<Response>;
 
 export function createToyotaApi(send: Fetcher = (url, options) => fetch(url, options)) {
   async function request(path: string, init: RequestInit): Promise<Response> {
+    const headers = new Headers(init.headers);
+    const session = typeof window === "undefined" ? null : sessionStorage.getItem("toyota.session");
+    if (session) headers.set("X-Toyota-Session", session);
     const response = await send(API_ROOT + path, {
-      ...init, credentials: "same-origin", cache: "no-store", redirect: "error",
+      ...init, headers, credentials: "same-origin", cache: "no-store", redirect: "error",
     });
     if (response.ok) return response;
     const result = await response.json().catch(() => null);
@@ -81,8 +104,22 @@ export function createToyotaApi(send: Fetcher = (url, options) => fetch(url, opt
         throw failure(422, "NOT_PDF", "Alege un document PDF.");
       return json<Job>("/imports?mode=local_review", { method: "POST", signal, body: pdf, headers: { "Content-Type": "application/pdf" } });
     },
+    checkOpenAI: (signal?: AbortSignal) => json<OpenAIAccess>("/openai/check", { method: "POST", signal }),
+    async uploadOpenAI(pdf: Blob, signal?: AbortSignal) {
+      if ((await pdf.slice(0, 5).text()) !== "%PDF-")
+        throw failure(422, "NOT_PDF", "Alege un document PDF.");
+      return json<Job>("/imports?mode=private", { method: "POST", signal, body: pdf, headers: { "Content-Type": "application/pdf" } });
+    },
+    recognizeOpenAI: (id: string, revision: number, pages: number[], signal?: AbortSignal) =>
+      write(importPath(id) + "/recognize", "POST", { revision, pages, approve_external: true }, signal),
     job: (id: string, signal?: AbortSignal) => json<Job>(importPath(id), { signal }),
     plan: (id: string, signal?: AbortSignal) => json<Plan>(importPath(id) + "/plan", { signal }),
+    async preview(id: string, page: number, signal?: AbortSignal) {
+      const response = await request(importPath(id) + "/preview/" + page, { signal });
+      if (response.headers.get("content-type")?.split(";")[0] !== "image/jpeg")
+        throw failure(502, "INVALID_PREVIEW", "Nu pot citi imaginea paginii.");
+      return response.blob();
+    },
     async source(id: string, signal?: AbortSignal) {
       const response = await request(importPath(id) + "/source", { signal });
       if (response.headers.get("content-type")?.split(";")[0] !== "application/pdf") {

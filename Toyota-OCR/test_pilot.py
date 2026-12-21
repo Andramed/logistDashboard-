@@ -30,7 +30,8 @@ class Tests(unittest.TestCase):
                 for a in v:walk(a)
         walk(api)
         Job.model_validate_json(file('review.json'))
-        self.assertEqual(len(api['paths']),9)
+        self.assertEqual(len(api['paths']),11)
+        self.assertIn('/api/v1/toyota/openai/check',api['paths'])
     def test_schema(self):
         body=request_body(SAMPLE.read_bytes())
         self.assertIs(body['store'],False)

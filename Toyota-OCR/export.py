@@ -3,7 +3,7 @@ from pathlib import Path
 from routing import Plan,plan
 from budget import Snapshot
 import json
-from domain import Extraction, Order, Job, Settings, Start, Update, Confirm, Problem
+from domain import Extraction, Order, Job, Settings, Start, Update, Confirm, Problem, OpenAIAccess
 from pilot import make_review, new_job, HERE
 
 def save(name,value):
@@ -65,11 +65,13 @@ def toyota_demo():
 
 def spec():
     defs={}
-    for c in (Job,Settings,Start,Update,Confirm,Problem,Snapshot,Plan):
+    for c in (Job,Settings,Start,Update,Confirm,Problem,Snapshot,Plan,OpenAIAccess):
         schema=c.model_json_schema(ref_template='#/components/schemas/{model}')
         defs.update(schema.pop('$defs',{}));defs[c.__name__]=schema
     paths={}
     def payload(typ):
+        if typ=='jpeg':
+            return {'image/jpeg':{'schema':{'type':'string','format':'binary'}}}
         if typ=='pdf':
             return {'application/pdf':{'schema':{'type':'string','format':'binary'}}}
         return {'application/json':{'schema':{'$ref':'#/components/schemas/'+typ}}}
@@ -79,6 +81,8 @@ def spec():
             d['requestBody']={'required':True,'content':payload(body)}
         if '{id}' in path:
             d['parameters']=[{'name':'id','in':'path','required':True,'schema':{'type':'string'}}]
+        if '{page}' in path:
+            d['parameters'].append({'name':'page','in':'path','required':True,'schema':{'type':'integer','minimum':1}})
         for status,label in [(400,'Cerere incorectă'),(401,'Neautentificat'),(403,'Acces refuzat'),(404,'Import inexistent'),(409,'Versiune sau stare incompatibilă'),(413,'Document prea mare'),(415,'Tip incompatibil'),(422,'Date de verificat'),(429,'Limită atinsă'),(503,'Serviciu indisponibil')]:
             d['responses'][str(status)]={'description':label,'content':payload('Problem')}
         paths.setdefault('/api/v1/toyota'+path,{})[method]=d
@@ -86,16 +90,18 @@ def spec():
     op('get','/budget','getTokenBudget',{200:('Bugetul local al zilei UTC','Snapshot')})
     op('get','/imports/{id}/plan','getRoutingPlan',{200:('Plan local de recunoaștere','Plan')})
     op('get','/settings','getSettings',{200:('Setări publice','Settings')})
+    op('post','/openai/check','checkOpenAI',{200:('Model accesibil fără trimiterea unui PDF','OpenAIAccess')})
     op('post','/imports','uploadPdf',{200:('Import existent','Job'),201:('Import creat','Job')},'pdf')
     paths['/api/v1/toyota/imports']['post']['parameters'] = [
         {'name':'mode','in':'query','required':False,
-         'schema':{'type':'string','enum':['demo','local_review'],'default':'demo'}}]
+         'schema':{'type':'string','enum':['demo','local_review','private'],'default':'demo'}}]
     op('get','/imports/{id}','getJob',ok)
     op('get','/imports/{id}/source','getPdf',{200:('Original','pdf')})
+    op('get','/imports/{id}/preview/{page}','previewPage',{200:('Imagine pregătită local','jpeg')})
     op('post','/imports/{id}/recognize','startRecognition',{202:('Prelucrare','Job')},'Start')
     op('put','/imports/{id}/draft','saveDraft',ok,'Update')
     op('post','/imports/{id}/confirm','confirmImport',ok,'Confirm')
-    return {'openapi':'3.1.0','info':{'title':'Toyota OCR','version':'0.5.0','description':'Demo implicit. Dacă settings.local_ocr este activ, mode=local_review permite OCR Windows fără procesare externă. Backendul privat va necesita autentificare și verificarea proprietarului.'},
+    return {'openapi':'3.1.0','info':{'title':'Toyota OCR','version':'0.6.0','description':'Demo și OCR Windows rămân locale. Lansarea privată cere X-Toyota-Session. Numai mode=private cu approve_external=true și pagini explicite poate apela OpenAI.'},
             'servers':[{'url':'http://127.0.0.1:8765'}],'paths':paths,'components':{'schemas':defs}}
 
 if __name__=='__main__':
@@ -111,7 +117,7 @@ if __name__=='__main__':
     save('examples/plan.json',plan(x).model_dump())
     save('examples/handwriting-test.json',header_test().model_dump())
     j=new_job();j.status='processing';j.revision=2
-    save('examples/start.json',Start(revision=1,approve_external=False).model_dump())
+    save('examples/start.json',Start(revision=1,approve_external=False).model_dump(exclude_none=True))
     make_review(j,x)
     save('examples/review.json',j.model_dump())
     for item in j.draft.orders:

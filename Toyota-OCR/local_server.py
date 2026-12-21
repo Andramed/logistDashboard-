@@ -1,20 +1,25 @@
-"""Serviciu local pentru fluxul Toyota cu Demo, OCR Windows și persistență SQLite."""
+"""Serviciu local pentru fluxul Toyota cu OpenAI opțional, OCR Windows, Demo și SQLite."""
 from contextlib import asynccontextmanager
 import asyncio
+import base64
 import os
 from pathlib import Path
 import sqlite3
+import secrets
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 import uvicorn
 
 from budget import Ledger
 from budget_panel import panel
-from domain import Confirm, Start, Update
+from domain import Confirm, OpenAIAccess, Start, Update
+from openai_orders import MAX_PAGES, MODEL, OpenAIOrders, ServiceError, recognition_plan
 from local_store import ImportErrorResponse, Store
 from pilot import SETTINGS, sample_result
+from pdf_worker import process_pdf, OcrError
 from routing import Plan, decision, plan
 
 BASE = "/api/v1/toyota"
@@ -42,9 +47,12 @@ def decode(model, data):
         raise ImportErrorResponse(422, "INVALID_BODY", "Cererea nu respectă schema.")
 
 
-def create_app(directory):
-    store = Store(directory / "imports.sqlite3")
+def create_app(directory, *, config=None, session_token=None, web_dist=None):
     ledger = Ledger(directory / "tokens.sqlite3")
+    provider = OpenAIOrders(config, ledger) if config is not None else None
+    if provider and not session_token:
+        raise ValueError("PRIVATE_SESSION_REQUIRED")
+    store = Store(directory / "imports.sqlite3", provider)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -62,7 +70,17 @@ def create_app(directory):
         origin = request.headers.get("origin")
         if request.headers.get("host") not in HOSTS or (origin is not None and origin not in ORIGINS):
             return Response(status_code=403)
+        if provider:
+            # Aplicație locală, un singur operator. Linkul din lansator deschide sesiunea.
+            if request.scope["path"] == "/" or request.scope["path"].startswith("/api/"):
+                value = request.headers.get("x-toyota-session", "")
+                if not value.isascii() or not secrets.compare_digest(value, session_token):
+                    return JSONResponse({"code": "SESSION_REQUIRED", "message":
+                        "Redeschide aplicația din linkul afișat de PORNESTE-OPENAI.bat.", "issues": []},
+                        status_code=403)
         response = await call_next(request)
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
@@ -77,7 +95,21 @@ def create_app(directory):
 
     @app.get(BASE + "/settings")
     def settings():
-        return SETTINGS.model_copy(update={"local_ocr": os.name == "nt"})
+        flags = {"local_ocr": os.name == "nt"}
+        if provider:
+            flags.update(mode="private", external_processing=True, may_incur_cost=True,
+                         openai_configured=provider.config.configured, openai_model=MODEL.name,
+                         openai_max_pages=MAX_PAGES)
+        return SETTINGS.model_copy(update=flags)
+
+    @app.post(BASE + "/openai/check")
+    def check_openai():
+        if not provider:
+            raise ImportErrorResponse(403, "PRIVATE_ONLY", "Pornește PORNESTE-OPENAI.bat.")
+        try:
+            return OpenAIAccess(model=provider.check_access())
+        except ServiceError as exc:
+            raise ImportErrorResponse(503, str(exc), "Accesul la model nu a putut fi verificat.")
 
     @app.get(BASE + "/storage")
     def storage():
@@ -113,6 +145,8 @@ def create_app(directory):
     @app.get(BASE + "/imports/{job_id}/plan")
     def get_plan(job_id: str):
         job = store.get(job_id)
+        if job.mode == "private":
+            return recognition_plan(job)
         if job.mode == "local_review":
             return Plan(basis="original_ocr", external_call=False, items=[
                 decision("local", range(1, job.page_count + 1), [], ["WINDOWS_OCR"])])
@@ -122,10 +156,21 @@ def create_app(directory):
     def source(job_id: str):
         return Response(store.source(job_id), media_type="application/pdf")
 
+    @app.get(BASE + "/imports/{job_id}/preview/{page}")
+    def preview(job_id: str, page: int):
+        job = store.get(job_id)
+        if job.mode != "private" or not 1 <= page <= job.page_count:
+            raise ImportErrorResponse(422, "INVALID_PAGES", "Pagina nu este disponibilă.")
+        try:
+            image = process_pdf(store.source(job_id), render=[page])[0]
+            return Response(base64.b64decode(image), media_type="image/jpeg")
+        except OcrError:
+            raise ImportErrorResponse(422, "RENDER_FAILED", "Imaginea nu poate fi pregătită local.")
+
     @app.post(BASE + "/imports/{job_id}/recognize", status_code=202)
     def recognize(job_id: str, background: BackgroundTasks, data: bytes = Depends(body)):
         job = store.apply(job_id, decode(Start, data))
-        background.add_task(store.finish, job_id)
+        background.add_task(store.finish, job_id, job.revision)
         return job
 
     @app.put(BASE + "/imports/{job_id}/draft")
@@ -135,6 +180,26 @@ def create_app(directory):
     @app.post(BASE + "/imports/{job_id}/confirm")
     def confirm(job_id: str, data: bytes = Depends(body)):
         return store.apply(job_id, decode(Confirm, data))
+
+    if web_dist is not None:
+        # Doar bundle-ul web, niciodată directorul părinte, PDF-urile locale sau .env.
+        app.mount("/assets", StaticFiles(directory=web_dist / "assets"), name="assets")
+
+        @app.get("/toyota/import")
+        def index():
+            return FileResponse(web_dist / "index.html", media_type="text/html", headers={
+                "Content-Security-Policy": "default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; "
+                "worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; "
+                "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+            })
+
+        @app.get("/Toyota-DEMO.pdf")
+        def demo_pdf():
+            return FileResponse(web_dist / "Toyota-DEMO.pdf", media_type="application/pdf")
+
+        @app.get("/toyota.svg")
+        def icon():
+            return FileResponse(web_dist / "toyota.svg", media_type="image/svg+xml")
 
     return app
 

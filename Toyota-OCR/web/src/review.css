@@ -196,6 +196,44 @@
   color: #c8d6ea;
   margin-bottom: 8px;
 }
+.review .initialReadings {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #131f30;
+  border: 1px solid #30455d;
+}
+.review .initialReadings summary {
+  color: var(--mint);
+}
+.review .initialReading {
+  display: grid;
+  text-align: left;
+  width: 100%;
+  gap: 3px;
+  justify-content: stretch;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid #30455d;
+  border-radius: 0;
+  line-height: 1.5;
+  padding: 9px 3px;
+  overflow-wrap: anywhere;
+}
+.review .initialReading:hover {
+  background: #1b3041;
+}
+.initialReading span,
+.initialReading small {
+  color: #b2c3da;
+  font-size: 12px;
+  font-weight: normal;
+}
+.initialReading strong {
+  white-space: pre-wrap;
+}
+.initialReading:not([data-quality="clear"]) small {
+  color: #ffcd7a;
+}
 .review .cancelled summary {
   color: #f3be80;
 }

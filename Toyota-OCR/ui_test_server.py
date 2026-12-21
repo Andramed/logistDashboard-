@@ -1,11 +1,57 @@
-"""Backend separat pentru probele în Chromium, cu spațiu SQLite propriu."""
+"""Backend separat pentru probele în Chromium. Fără chei sau servicii externe."""
+from io import BytesIO
+import json
+import mimetypes
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from urllib.error import HTTPError
+
 import uvicorn
 
-from local_server import create_app
+from local_server import HOSTS, ORIGINS, create_app
+
+
+def private_test(directory):
+    """Bundle-ul de producție pe alt port. Înlocuim transportul înainte de pornire."""
+    from openai_orders import API, MODEL, Credentials
+    from test_openai_orders import COUNT, completion, fixture_ledger
+
+    def respond(req, timeout):
+        if req.full_url == API + '/models/' + MODEL.name and not req.data:
+            response = {'id': MODEL.name}
+        else:
+            data = json.loads(req.data)
+            images = [part for part in data['input'][0]['content'] if part['type'] == 'input_image']
+            assert 1 <= len(images) <= 3 and all(
+                part['image_url'].startswith('data:image/jpeg;base64,') for part in images)
+            if req.full_url == API + '/responses/input_tokens':
+                # Trei pagini selectate declanșează intenționat cazul de eroare.
+                if len(images) == 3:
+                    raise HTTPError(req.full_url, 429, 'test-only', {}, BytesIO(b'not-for-ui'))
+                response = COUNT
+            else:
+                assert req.full_url == API + '/responses' and data['store'] is False
+                response = completion()
+        return BytesIO(json.dumps(response).encode())
+
+    HOSTS.add('127.0.0.1:8767')
+    ORIGINS.add('http://127.0.0.1:8767')
+    for ext in ('.js', '.mjs'):
+        mimetypes.add_type('text/javascript', ext)
+    mimetypes.add_type('text/css', '.css')
+    with patch('openai_orders.build_opener') as transport, patch('local_server.Ledger', fixture_ledger):
+        transport.return_value.open.side_effect = respond
+        app = create_app(directory, config=Credentials('browser-fixture'),
+                         session_token='playwright-session', web_dist=Path(__file__).parent / 'web' / 'dist')
+        uvicorn.run(app, host='127.0.0.1', port=8767, access_log=False, proxy_headers=False)
+
 
 if __name__ == "__main__":
-    with TemporaryDirectory() as directory:
-        uvicorn.run(create_app(Path(directory)), host="127.0.0.1", port=8766,
-                    access_log=False, proxy_headers=False)
+    with TemporaryDirectory() as temp:
+        if sys.argv[1:] == ['--private']:
+            private_test(Path(temp))
+        else:
+            uvicorn.run(create_app(Path(temp)), host="127.0.0.1", port=8766,
+                        access_log=False, proxy_headers=False)

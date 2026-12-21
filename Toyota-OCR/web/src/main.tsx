@@ -1,4 +1,5 @@
 import { count, Receipt } from "./Summary";
+import { tasks, trailer, when } from "./reviewModel";
 import { lazy, Suspense } from "react";
 import "@fontsource-variable/inter";
 import { useState, useEffect, useRef } from "react";
@@ -16,22 +17,33 @@ import {
   X,
   LoaderCircle,
   FileCheck2,
+  Sparkles,
 } from "lucide-react";
-import { api, ToyotaError, waitForReview } from "./api/toyota";
+import { Access, Consumption, describeError, PagePicker } from "./OpenAI";
+import {
+  api,
+  analyzedPages,
+  type ImportMode,
+  modeAllowed,
+  modeName,
+  ToyotaError,
+  waitForReview,
+} from "./api/toyota";
 import type { Job, Settings, Plan, Snapshot } from "./api/contract";
 import { Budget, fmt } from "./Budget";
 import "./style.css";
 
 const sample = "Toyota-DEMO.pdf";
 const key = "toyota.demo";
-type Source = { local?: boolean; name: string; size: number; id: string };
-function allowed(s: Settings) {
-  return (
-    s.mode === "demo" && s.external_processing === false && !s.may_incur_cost
-  );
-}
+type Source = {
+  mode?: ImportMode;
+  local?: boolean;
+  name: string;
+  size: number;
+  id: string;
+};
 const blocked =
-  "Import blocat. Verifică modul de lucru și dezactivează procesarea externă.";
+  "Import blocat. Verifică modul de lucru și repornește serverul corect.";
 const failures: Record<string, string> = {
   OCR_LANGUAGE:
     "Instalează componenta OCR Windows pentru engleză sau rusă, apoi reîncearcă.",
@@ -49,16 +61,28 @@ const reasons: Record<string, string> = {
 const Review = lazy(() => import("./Review"));
 function Results({ job }: { job: Job }) {
   const orders = job.draft?.orders ?? [];
+  const analyzed = analyzedPages(job);
+  const unassigned =
+    job.draft?.unassigned_pages.filter(
+      (n) => job.mode !== "private" || analyzed.has(n),
+    ) ?? [];
   return (
     <>
       <h2>
         <FileCheck2 />
         {count(orders.length)} · {pages(job)}
       </h2>
-      {!!job.draft?.unassigned_pages.length && (
+      {job.mode === "private" && (
+        <p>
+          Pagini analizate de OpenAI · {analyzed.size} din {job.page_count}.
+          {analyzed.size < job.page_count &&
+            " Poți analiza paginile rămase sau le poți verifica manual înainte de confirmare."}
+        </p>
+      )}
+      {!!unassigned.length && (
         <p className="pendingPages">
-          Pagini neatribuite · {job.draft.unassigned_pages.join(", ")}. Verifică
-          originalul și atribuie paginile manual dacă este cazul.
+          Pagini neatribuite · {unassigned.join(", ")}. Verifică originalul și
+          atribuie paginile manual dacă este cazul.
         </p>
       )}
       {job.ocr_pages?.some((p) => p.status === "failed") && (
@@ -76,17 +100,19 @@ function Results({ job }: { job: Job }) {
         return (
           <article key={i}>
             <b>
-              Fișa {i + 1} · {order.order_ref || "Nespecificat"}
+              Orderul {i + 1} · {order.order_ref || "Nespecificat"}
             </b>
             <div className="fields">
               {Object.entries({
                 Camion:
-                  job.mode === "local_review"
+                  job.mode !== "demo"
                     ? order.truck
                     : op?.fleet_number || order.truck,
                 Linie: op?.line_number || order.route,
                 Remorcă:
-                  op?.tour_trailer || op?.current_trailer || order.trailer,
+                  job.mode === "private"
+                    ? trailer(order, op)
+                    : op?.tour_trailer || op?.current_trailer || order.trailer,
                 Pagini: order.pages.join(", "),
               }).map(([k, v]) => (
                 <div key={k}>
@@ -95,6 +121,29 @@ function Results({ job }: { job: Job }) {
                 </div>
               ))}
             </div>
+            {job.mode === "private" && order.decision !== "exclude" && (
+              <div className="orderNotes">
+                {op?.stages.length ? (
+                  op.stages.map((stage) => (
+                    <div key={stage.action_index}>
+                      <small>
+                        Instrucțiune din colț · {tasks[stage.task]} ·{" "}
+                        {when(stage)}
+                      </small>
+                      {order.actions[stage.action_index]?.note ||
+                        "Verifică scrisul în original"}
+                    </div>
+                  ))
+                ) : (
+                  <small>
+                    Verifică instrucțiunile și programul în original.
+                  </small>
+                )}
+                {op?.stop_times_suppressed && (
+                  <small>Orele din programul de jos sunt anulate.</small>
+                )}
+              </div>
+            )}
           </article>
         );
       })}
@@ -105,7 +154,9 @@ function pages(job: Job) {
   return job.page_count === 1 ? "1 pagină" : job.page_count + " pagini";
 }
 function App() {
-  const [local, setLocal] = useState(false);
+  const [mode, setMode] = useState<ImportMode>("demo");
+  const local = mode === "local_review";
+  const ai = mode === "private";
   const [settings, setSettings] = useState<Settings>();
   const [budget, setBudget] = useState<Snapshot | null>();
   const [source, setSource] = useState<Source>();
@@ -119,7 +170,7 @@ function App() {
   const lock = useRef(false);
   const life = useRef(new AbortController());
   const signal = life.current.signal;
-  const enabled = settings && allowed(settings);
+  const enabled = settings && modeAllowed(settings, mode);
   async function refresh() {
     try {
       setBudget(
@@ -132,7 +183,7 @@ function App() {
   async function configure() {
     const s = await api.settings(signal);
     setSettings(s);
-    if (!allowed(s)) throw Error(blocked);
+    if (!modeAllowed(s, "demo")) throw Error(blocked);
     return s;
   }
   async function run(label: string, action: () => Promise<void>) {
@@ -157,35 +208,61 @@ function App() {
     }
   }
   async function show(j: Job) {
-    if (j.mode !== "demo" && j.mode !== "local_review") throw Error(blocked);
-    setLocal(j.mode === "local_review");
+    if (j.mode === "openai_test") throw Error(blocked);
+    setMode(j.mode);
     setJob(j);
-    if (j.status === "uploaded") {
-      const p = await api.plan(j.id, signal);
-      if (p.external_call) throw Error(blocked);
-      setPlan(p);
-    } else if (j.status === "processing") {
+    setPlan(undefined);
+    if (j.status === "processing") {
       setBusy(
-        j.mode === "local_review"
-          ? "Windows citește paginile…"
-          : "Recunoaștere simulată…",
+        j.mode === "private"
+          ? "OpenAI analizează paginile selectate…"
+          : j.mode === "local_review"
+            ? "Windows citește paginile…"
+            : "Recunoaștere simulată…",
       );
       await show(await waitForReview(api, j, signal));
-    } else if (j.status === "failed")
-      throw Error(
-        failures[j.error_code ?? ""] ??
-          "Recunoașterea a eșuat. " + (j.error_code ?? ""),
+      return;
+    }
+    if (
+      j.status === "uploaded" ||
+      (j.mode === "private" && j.status !== "confirmed")
+    ) {
+      const next = await api.plan(j.id, signal);
+      if (
+        next.external_call ||
+        (j.mode === "private" && next.basis !== "selected_pages")
+      )
+        throw Error(blocked);
+      setPlan(next);
+    }
+    if (j.status === "failed" && j.mode !== "private")
+      throw Error(failures[j.error_code ?? ""] ?? "Recunoașterea a eșuat.");
+    void refresh();
+  }
+  function sendPages(pages: number[]) {
+    if (!job || job.mode !== "private" || !plan?.items.length) return;
+    void run("Verificare…", async () => {
+      const config = await configure();
+      if (
+        !modeAllowed(config, "private") ||
+        !config.openai_configured ||
+        config.openai_model !== plan.items[0].model
+      )
+        throw Error(blocked);
+      await show(
+        await api.recognizeOpenAI(job.id, job.revision, pages, signal),
       );
-    else void refresh();
+    });
   }
   function restore() {
     void run("Verificare…", async () => {
-      await configure();
+      const s = await configure();
       const saved = sessionStorage.getItem(key);
+      if (!saved) setMode(s.mode === "private" ? "private" : "demo");
       if (saved) {
         const src: Source = JSON.parse(saved);
         setSource(src);
-        setLocal(!!src.local);
+        setMode(src.mode ?? (src.local ? "local_review" : "demo"));
         let current: Job;
         try {
           current = await api.job(src.id, signal);
@@ -201,12 +278,13 @@ function App() {
           setJob(undefined);
           setPlan(undefined);
           setError(
-            src.local
+            src.local || src.mode === "private" || src.mode === "local_review"
               ? "Importul lipsește din baza locală. Alege din nou PDF-ul."
               : "Importul anterior lipsește din baza locală. Alege din nou PDF-ul de test.",
           );
           return;
         }
+        if (!modeAllowed(s, current.mode)) throw Error(blocked);
         await show(current);
       }
     });
@@ -232,7 +310,7 @@ function App() {
     };
   }, []);
   function select(file?: File) {
-    if (!enabled || source) return;
+    if (!enabled || source || (!file && mode !== "demo")) return;
     void run("Verificare PDF…", async () => {
       const s = await configure();
       const pdf =
@@ -244,12 +322,14 @@ function App() {
         );
       if (pdf.size > s.max_bytes)
         throw Error("Fișierul depășește limita permisă.");
-      if (local && !s.local_ocr) throw Error(blocked);
-      const j = local
-        ? await api.uploadLocal(pdf, signal)
-        : await api.uploadDemo(pdf, signal);
-      if (j.mode !== (local ? "local_review" : "demo")) throw Error(blocked);
-      const src = { local, name: pdf.name, size: pdf.size, id: j.id };
+      if (!modeAllowed(s, mode)) throw Error(blocked);
+      const j = ai
+        ? await api.uploadOpenAI(pdf, signal)
+        : local
+          ? await api.uploadLocal(pdf, signal)
+          : await api.uploadDemo(pdf, signal);
+      if (j.mode !== mode) throw Error(blocked);
+      const src = { mode, name: pdf.name, size: pdf.size, id: j.id };
       setSource(src);
       sessionStorage.setItem(key, JSON.stringify(src));
       await show(j);
@@ -280,11 +360,24 @@ function App() {
   const [review, setReview] = useState(false);
   if (review && job?.status === "review" && job.draft && job.extraction)
     return (
-      <Suspense fallback={<main>Se deschide fișa…</main>}>
-        <Review job={job} saved={setJob} back={() => setReview(false)} />
+      <Suspense fallback={<main>Se deschide orderul…</main>}>
+        <Review
+          job={job}
+          saved={setJob}
+          back={() => {
+            setReview(false);
+            if (job.mode === "private") restore();
+          }}
+        />
       </Suspense>
     );
   const done = job?.status === "review" || job?.status === "confirmed";
+  const choices: [ImportMode, string, typeof ScanLine][] = [];
+  if (settings?.mode === "private")
+    choices.push(["private", "OpenAI", Sparkles]);
+  if (settings?.local_ocr)
+    choices.push(["local_review", "OCR local", ScanLine]);
+  choices.push(["demo", "Demo", FlaskConical]);
   const step = done ? 2 : source ? 1 : 0;
   return (
     <>
@@ -309,15 +402,11 @@ function App() {
             Toyota <em>/</em> Import OCR
           </h1>
           <label>
-            {local ? <ShieldCheck /> : <FlaskConical />}
-            {settings && !enabled
-              ? "Mod blocat"
-              : local
-                ? "OCR local · Windows"
-                : "Demo · date fictive"}
+            {ai ? <Sparkles /> : local ? <ShieldCheck /> : <FlaskConical />}
+            {settings && !enabled ? "Mod blocat" : modeName(mode)}
           </label>
         </div>
-        <p>Importă documentele de transport și verifică fișele extrase.</p>
+        <p>Importă PDF-ul și verifică orderele de transport.</p>
         <div className="layout">
           <section>
             <div className="steps">
@@ -341,7 +430,9 @@ function App() {
                   </div>
                   <button
                     disabled={!!busy}
-                    aria-label={local ? "Închide importul" : "Elimină fișierul"}
+                    aria-label={
+                      local || ai ? "Închide importul" : "Elimină fișierul"
+                    }
                     title="Închide importul. Datele rămân salvate local."
                     onClick={() => {
                       sessionStorage.removeItem(key);
@@ -354,103 +445,121 @@ function App() {
                     <X />
                   </button>
                 </div>
+                {ai && job && <Consumption job={job} />}
+                {ai && job?.error_code && (
+                  <div role="alert">{describeError(job.error_code)}</div>
+                )}
                 {job?.status === "confirmed" ? (
                   <Receipt job={job} />
                 ) : (
                   done && <Results job={job} />
                 )}
                 {job?.status === "review" && (
-                  <button className="primary" onClick={() => setReview(true)}>
-                    Verifică fișele <ArrowRight />
+                  <button
+                    className="primary"
+                    disabled={!!busy}
+                    onClick={() => setReview(true)}
+                  >
+                    Verifică orderele <ArrowRight />
                   </button>
                 )}
-                {((job?.status === "uploaded" && plan && !error) ||
-                  (local && job?.status === "failed")) && (
-                  <>
-                    <h2>
-                      <ScanLine />
-                      Plan de recunoaștere
-                    </h2>
-                    {local ? (
-                      <article>
-                        <b>Windows OCR · {pages(job)}</b>
-                        <p>
-                          Procesare pe acest calculator, fără transfer extern și
-                          fără cost API. Verifică fiecare propunere înainte de
-                          confirmare.
-                        </p>
-                      </article>
-                    ) : (
-                      plan?.items.map((item, i) => (
-                        <article key={i}>
-                          <b>
-                            Pagini · {item.pages.join(", ")} —{" "}
-                            {item.model ?? "Local"}
-                          </b>
-                          <p>
-                            {item.reasons
-                              .map((r) => reasons[r] ?? r)
-                              .join(" · ")}
-                          </p>
-                          Intrare · Se calculează la cerere
-                          <br />
-                          Limită răspuns · {fmt(item.max_output_tokens)} tokeni
-                        </article>
-                      ))
-                    )}
-                    <button
-                      className="primary"
-                      disabled={!!busy || !enabled}
-                      onClick={() =>
-                        run("Se pornește…", async () => {
-                          const config = await configure();
-                          if (local && !config.local_ocr) throw Error(blocked);
-                          await show(
-                            await api.recognize(job.id, job.revision, signal),
-                          );
-                        })
-                      }
-                    >
-                      {job.status === "failed"
-                        ? "Reîncearcă OCR"
-                        : "Începe recunoașterea"}{" "}
-                      <ArrowRight />
-                    </button>
-                  </>
+                {ai && job && settings && plan?.items[0] && !error && (
+                  <PagePicker
+                    key={job.id + "-" + job.revision}
+                    job={job}
+                    plan={plan.items[0]}
+                    settings={settings}
+                    budget={budget}
+                    busy={!!busy}
+                    send={sendPages}
+                  />
                 )}
+                {!ai &&
+                  ((job?.status === "uploaded" && plan && !error) ||
+                    (local && job?.status === "failed")) && (
+                    <>
+                      <h2>
+                        <ScanLine />
+                        Plan de recunoaștere
+                      </h2>
+                      {local ? (
+                        <article>
+                          <b>Windows OCR · {pages(job)}</b>
+                          <p>
+                            Procesare pe acest calculator, fără transfer extern
+                            și fără cost API. Verifică fiecare propunere înainte
+                            de confirmare.
+                          </p>
+                        </article>
+                      ) : (
+                        plan?.items.map((item, i) => (
+                          <article key={i}>
+                            <b>
+                              Pagini · {item.pages.join(", ")} —{" "}
+                              {item.model ?? "Local"}
+                            </b>
+                            <p>
+                              {item.reasons
+                                .map((r) => reasons[r] ?? r)
+                                .join(" · ")}
+                            </p>
+                            Intrare · Se calculează la cerere
+                            <br />
+                            Limită răspuns · {fmt(item.max_output_tokens)}{" "}
+                            tokeni
+                          </article>
+                        ))
+                      )}
+                      <button
+                        className="primary"
+                        disabled={!!busy || !enabled}
+                        onClick={() =>
+                          run("Se pornește…", async () => {
+                            const config = await configure();
+                            if (
+                              !modeAllowed(config, job.mode) ||
+                              job.mode === "private"
+                            )
+                              throw Error(blocked);
+                            await show(
+                              await api.recognize(job.id, job.revision, signal),
+                            );
+                          })
+                        }
+                      >
+                        {job.status === "failed"
+                          ? "Reîncearcă OCR"
+                          : "Începe recunoașterea"}{" "}
+                        <ArrowRight />
+                      </button>
+                    </>
+                  )}
               </>
             ) : (
               <>
-                {settings?.local_ocr && (
+                {choices.length > 1 && (
                   <div
                     className="modePicker"
                     role="group"
                     aria-label="Mod de import"
                   >
-                    <button
-                      disabled={!enabled || !!busy}
-                      aria-pressed={!local}
-                      onClick={() => {
-                        setLocal(false);
-                        setError("");
-                      }}
-                    >
-                      <FlaskConical />
-                      Demo
-                    </button>
-                    <button
-                      disabled={!enabled || !!busy}
-                      aria-pressed={local}
-                      onClick={() => {
-                        setLocal(true);
-                        setError("");
-                      }}
-                    >
-                      <ScanLine />
-                      OCR local
-                    </button>
+                    {choices.map(([id, title, Icon]) => (
+                      <button
+                        key={id}
+                        disabled={!enabled || !!busy}
+                        aria-pressed={mode === id}
+                        onClick={() => {
+                          setMode(id);
+                          setError("");
+                        }}
+                      >
+                        <Icon />
+                        {title}
+                      </button>
+                    ))}
                   </div>
                 )}
+                {ai && settings && <Access settings={settings} />}
                 <div className={"zone " + (drag ? "drag" : "")}>
                   <div className="paper">
                     <FileText />
@@ -485,7 +594,12 @@ function App() {
                     Alege PDF
                   </button>
                 </div>
-                {local ? (
+                {ai ? (
+                  <p className="localHint">
+                    PDF-ul se păstrează pe acest calculator. Alegi paginile și
+                    aprobi trimiterea înainte de orice analiză OpenAI.
+                  </p>
+                ) : local ? (
                   <p className="localHint">
                     Alege un PDF autorizat. Documentul și citirile se păstrează
                     în baza de date de pe acest calculator.
@@ -517,18 +631,23 @@ function App() {
             {error && (
               <div role="alert">
                 {error}
-                {(source || !enabled) && job?.status !== "failed" && (
+                {(source || !enabled) && (ai || job?.status !== "failed") && (
                   <button onClick={restore}>Reia citirea</button>
                 )}
               </div>
             )}
           </section>
-          <Budget snapshot={budget} />
+          <Budget
+            snapshot={budget}
+            privateMode={settings?.mode === "private"}
+          />
         </div>
         <footer>
           <ShieldCheck />
           <div>
-            {local ? (
+            {ai ? (
+              <b>OpenAI · cost API posibil.</b>
+            ) : local ? (
               <b>OCR local · fără apeluri AI</b>
             ) : (
               <>
@@ -542,6 +661,18 @@ function App() {
       </main>
     </>
   );
+}
+// Un link nou lipit în aceeași filă schimbă doar fragmentul. Redeschidem
+// aplicația pentru a nu păstra sesiunea sau importul vechi.
+window.addEventListener("hashchange", () => {
+  if (new URLSearchParams(location.hash.slice(1)).get("session"))
+    location.reload();
+});
+const session = new URLSearchParams(location.hash.slice(1)).get("session");
+if (session) {
+  history.replaceState(null, "", location.pathname);
+  sessionStorage.setItem("toyota.session", session);
+  sessionStorage.removeItem(key);
 }
 if (location.pathname === "/") history.replaceState(null, "", "/toyota/import");
 createRoot(document.getElementById("root")!).render(<App />);

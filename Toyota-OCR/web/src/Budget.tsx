@@ -10,24 +10,31 @@ import type { Snapshot } from "./api/contract";
 export const fmt = (n: number) => n.toLocaleString("ro-RO");
 export function Budget({
   snapshot: s,
+  privateMode,
 }: {
   snapshot: Snapshot | null | undefined;
+  privateMode?: boolean;
 }) {
   return (
     <aside>
       <h2>
         <Wallet />
         Buget zilnic
-        <a
-          href="http://127.0.0.1:8765/"
-          target="_blank"
-          rel="noreferrer"
-          aria-label="Deschide panoul complet"
-        >
-          <ArrowUpRight />
-        </a>
+        {!privateMode && (
+          <a
+            href="http://127.0.0.1:8765/"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Deschide panoul complet"
+          >
+            <ArrowUpRight />
+          </a>
+        )}
       </h2>
       <p>Estimare locală · tokeni disponibili</p>
+      {privateMode && (
+        <small>Plafonul aplicației nu reflectă soldul contului OpenAI.</small>
+      )}
       {s === undefined ? (
         "Se încarcă…"
       ) : !s ? (

@@ -27,13 +27,15 @@ async function start(page: Page, blank = false) {
     buffer,
   });
   await page.getByText("Începe recunoașterea").click();
-  await expect(page.getByText("Verifică fișele", { exact: true })).toBeVisible({
+  await expect(
+    page.getByText("Verifică orderele", { exact: true }),
+  ).toBeVisible({
     timeout: 40000,
   });
   await expect(page.locator(".pendingPages")).toContainText(
     blank ? "· 1" : "· 2",
   );
-  await page.getByText("Verifică fișele", { exact: true }).click();
+  await page.getByText("Verifică orderele", { exact: true }).click();
   page.on("dialog", (dialog) => dialog.accept());
 }
 
@@ -52,32 +54,32 @@ test("Windows OCR · scanare nouă, Check, pagină neatribuită, salvare și con
   await page.getByText("Text citit", { exact: false }).click();
   await expect(page.locator("pre")).toContainText("Zagruzka");
   await page.getByLabel("Pagina neatribuită 2").click();
-  await page.getByText("Adaugă la fișa 1").click();
+  await page.getByText("Adaugă la orderul 1").click();
   await expect(page.getByText("Pagini neatribuite · 0")).toBeVisible();
   await page.getByRole("button", { name: "Include", exact: true }).click();
   await page.getByText("Salvează ciorna").click();
   await expect(page.getByText(/Ciornă salvată/)).toBeVisible();
   await page.reload();
-  await page.getByText("Verifică fișele", { exact: true }).click();
+  await page.getByText("Verifică orderele", { exact: true }).click();
   await expect(page.locator(".sheet")).toContainText("Pag. 1, 2");
-  await page.getByText("Am verificat fișa").click();
+  await page.getByText("Am verificat orderul").click();
   await page.getByText("Rezumat", { exact: true }).click();
   await page.getByRole("checkbox").check();
-  await page.getByText("Confirmă importul · 1 fișă").click();
+  await page.getByText("Confirmă importul · 1 order").click();
   await expect(page.getByText("Import local confirmat")).toBeVisible();
   await expect(page.locator(".receipt code")).toContainText("local-");
 });
 
-test("Windows OCR · fără fișe, completare manuală pe mobil", async ({
+test("Windows OCR · fără ordere, completare manuală pe mobil", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await start(page, true);
-  await expect(page.getByText(/Nu am identificat fișe/)).toBeVisible();
+  await expect(page.getByText(/Nu am identificat ordere/)).toBeVisible();
   await page.getByText("Vezi pagina").click();
   await expect(page.locator("canvas")).toBeVisible();
   await page.getByRole("button", { name: "Date", exact: true }).click();
-  await page.getByText("Fișă nouă pe pag. 1").click();
+  await page.getByText("Order nou pe pag. 1").click();
   await page.getByLabel("Linie", { exact: true }).fill("CAP007");
   await page.getByText("Salvează ciorna").click();
   await expect(page.getByText(/Ciornă salvată/)).toBeVisible();
@@ -85,7 +87,7 @@ test("Windows OCR · fără fișe, completare manuală pe mobil", async ({
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
   await page.reload();
-  await page.getByText("Verifică fișele", { exact: true }).click();
+  await page.getByText("Verifică orderele", { exact: true }).click();
   await expect(page.getByLabel("Linie", { exact: true })).toHaveValue("CAP007");
 });
 

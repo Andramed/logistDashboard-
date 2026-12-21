@@ -64,14 +64,49 @@ def _read(pdf, recognize):
     return rows
 
 
-def process_pdf(pdf, page_count=None):
+def _render(pdf, pages):
+    """Doar pixelii paginilor alese, fără metadate, text ascuns sau atașamente."""
+    import base64
+    import math
+    import pypdfium2 as pdfium
+
+    images = []
+    with pdfium.PdfDocument(pdf) as doc:
+        doc.init_forms()  # Include valorile vizibile din formularele PDF completate.
+        if not 1 <= len(doc) <= 100:
+            raise OcrError('PAGE_LIMIT')
+        for n in pages:
+            if not 1 <= n <= len(doc):
+                raise OcrError('INVALID_PAGES')
+            page = doc[n - 1]
+            try:
+                width, height = page.get_size()
+                if not all(math.isfinite(v) and v > 0 for v in (width, height)):
+                    raise OcrError('INVALID_PDF')
+                bitmap = page.render(scale=min(1600 / width, 2400 / height), draw_annots=True)
+                try:
+                    output = io.BytesIO()
+                    bitmap.to_pil().convert('RGB').save(output, format='JPEG', quality=93)
+                    images.append(base64.b64encode(output.getvalue()).decode('ascii'))
+                finally:
+                    bitmap.close()
+            finally:
+                page.close()
+    return images
+
+
+def process_pdf(pdf, page_count=None, *, render=None):
     if len(pdf) > 10 * 1024**2:
         raise OcrError('FILE_TOO_LARGE')
     env = {k: v for k, v in os.environ.items()
            if k.upper() in {'SYSTEMROOT','WINDIR','TEMP','TMP','USERPROFILE','LOCALAPPDATA',
                             'APPDATA','PROGRAMFILES','PROGRAMDATA','PATH','SYSTEMDRIVE'}}
+    args = ['scan' if page_count else 'check']
+    if render is not None:
+        args = ['render', *map(str, render)]
+        page_count = len(render)
     try:
-        proc = subprocess.run([sys.executable, '-B', __file__, 'scan' if page_count else 'check'],
+        proc = subprocess.run([sys.executable, '-B', __file__, *args],
                               input=pdf, capture_output=True, env=env,
                               timeout=60 + 15 * page_count if page_count else 15,
                               creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
@@ -88,7 +123,11 @@ def process_pdf(pdf, page_count=None):
 if __name__ == '__main__':
     try:
         _limit_memory()
-        data = _read(sys.stdin.buffer.read(), sys.argv[1] == 'scan')
+        pdf = sys.stdin.buffer.read()
+        if sys.argv[1] == 'render':
+            data = _render(pdf, [int(n) for n in sys.argv[2:]])
+        else:
+            data = _read(pdf, sys.argv[1] == 'scan')
         print(json.dumps({'data': data}))
     except OcrError as error:
         print(json.dumps({'error': str(error)}))

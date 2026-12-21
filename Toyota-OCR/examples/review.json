@@ -1,4 +1,5 @@
 {
+  "openai_batches": [],
   "ocr_pages": null,
   "id": "demo-001",
   "status": "review",
@@ -309,7 +310,7 @@
       "path": "/orders",
       "code": "EMPTY_SELECTION",
       "level": "block",
-      "message": "Selectează cel puțin o comandă pentru import."
+      "message": "Selectează cel puțin un order pentru import."
     },
     {
       "path": "/orders/0/decision",

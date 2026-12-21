@@ -1,4 +1,4 @@
-"""Planificare locală din OCR preliminar. Nu face apeluri AI și nu modifică fișele."""
+"""Planificare locală din OCR preliminar. Nu face apeluri AI și nu modifică orderele."""
 from dataclasses import dataclass
 from typing import Literal
 from domain import Extraction, Model, readings
@@ -29,7 +29,7 @@ class Decision(Model):
     reasons: list[str]
 
 class Plan(Model):
-    basis: Literal['original_ocr']
+    basis: Literal['original_ocr','selected_pages']
     external_call: bool
     items: list[Decision]
 
@@ -40,7 +40,7 @@ def decision(tier,pages,orders,reasons):
                     max_output_tokens=m.max_output if m else 0,reasons=sorted(set(reasons)))
 
 def assess(o):
-    # Nu promova o fișă pentru lipsa anului, Check fără oră sau o oprire anulată.
+    # Nu promova un order pentru lipsa anului, Check fără oră sau o oprire anulată.
     corners=[a for a in o.actions if a.origin=='corner']
     fields=[o.truck,o.trailer,o.route,o.order_ref]+[h.reading for h in o.header_codes]
     for a in corners:
@@ -80,7 +80,7 @@ def assess(o):
     return 'local','CLEAR_PRINT'
 
 def plan(x: Extraction):
-    # Grupăm fișele legate prin pagini comune o singură dată.
+    # Grupăm orderele legate prin pagini comune o singură dată.
     sets=[]
     for i,o in enumerate(x.orders):
         pages,orders=set(o.pages),{i}

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Toyota OCR",
-    "version": "0.5.0",
-    "description": "Demo implicit. Dacă settings.local_ocr este activ, mode=local_review permite OCR Windows fără procesare externă. Backendul privat va necesita autentificare și verificarea proprietarului."
+    "version": "0.6.0",
+    "description": "Demo și OCR Windows rămân locale. Lansarea privată cere X-Toyota-Session. Numai mode=private cu approve_external=true și pagini explicite poate apela OpenAI."
   },
   "servers": [
     {
@@ -372,6 +372,123 @@
         }
       }
     },
+    "/api/v1/toyota/openai/check": {
+      "post": {
+        "operationId": "checkOpenAI",
+        "responses": {
+          "200": {
+            "description": "Model accesibil fără trimiterea unui PDF",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenAIAccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cerere incorectă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acces refuzat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Import inexistent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versiune sau stare incompatibilă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Document prea mare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tip incompatibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Date de verificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limită atinsă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviciu indisponibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/toyota/imports": {
       "post": {
         "operationId": "uploadPdf",
@@ -517,7 +634,8 @@
               "type": "string",
               "enum": [
                 "demo",
-                "local_review"
+                "local_review",
+                "private"
               ],
               "default": "demo"
             }
@@ -775,6 +893,143 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/toyota/imports/{id}/preview/{page}": {
+      "get": {
+        "operationId": "previewPage",
+        "responses": {
+          "200": {
+            "description": "Imagine pregătită local",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cerere incorectă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acces refuzat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Import inexistent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versiune sau stare incompatibilă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Document prea mare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tip incompatibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Date de verificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limită atinsă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviciu indisponibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
             }
           }
         ]
@@ -1612,6 +1867,56 @@
         "title": "OcrPage",
         "type": "object"
       },
+      "OpenAIBatch": {
+        "additionalProperties": false,
+        "properties": {
+          "pages": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Code"
+          }
+        },
+        "required": [
+          "pages",
+          "model",
+          "prompt_version"
+        ],
+        "title": "OpenAIBatch",
+        "type": "object"
+      },
       "Operation": {
         "additionalProperties": false,
         "properties": {
@@ -2383,6 +2688,13 @@
       "Job": {
         "additionalProperties": false,
         "properties": {
+          "openai_batches": {
+            "items": {
+              "$ref": "#/components/schemas/OpenAIBatch"
+            },
+            "title": "Openai Batches",
+            "type": "array"
+          },
           "ocr_pages": {
             "anyOf": [
               {
@@ -2514,6 +2826,28 @@
       "Settings": {
         "additionalProperties": false,
         "properties": {
+          "openai_configured": {
+            "default": false,
+            "title": "Openai Configured",
+            "type": "boolean"
+          },
+          "openai_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Openai Model"
+          },
+          "openai_max_pages": {
+            "default": 0,
+            "title": "Openai Max Pages",
+            "type": "integer"
+          },
           "local_ocr": {
             "default": false,
             "title": "Local Ocr",
@@ -2558,6 +2892,21 @@
       "Start": {
         "additionalProperties": false,
         "properties": {
+          "pages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pages"
+          },
           "revision": {
             "title": "Revision",
             "type": "integer"
@@ -2845,7 +3194,10 @@
         "additionalProperties": false,
         "properties": {
           "basis": {
-            "const": "original_ocr",
+            "enum": [
+              "original_ocr",
+              "selected_pages"
+            ],
             "title": "Basis",
             "type": "string"
           },
@@ -2867,6 +3219,20 @@
           "items"
         ],
         "title": "Plan",
+        "type": "object"
+      },
+      "OpenAIAccess": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "OpenAIAccess",
         "type": "object"
       }
     }

@@ -61,6 +61,14 @@ export interface OcrPage {
   languages: Array<string>;
 }
 
+export interface OpenAIBatch {
+  pages: Array<number>;
+  model: string;
+  prompt_version: string;
+  usage?: Usage | null;
+  error_code?: string | null;
+}
+
 export interface Operation {
   order_index: number;
   company: string | null;
@@ -157,6 +165,7 @@ export interface Usage {
 }
 
 export interface Job {
+  openai_batches?: Array<OpenAIBatch>;
   ocr_pages?: Array<OcrPage> | null;
   id: string;
   status: "uploaded" | "processing" | "review" | "failed" | "confirmed";
@@ -173,6 +182,9 @@ export interface Job {
 }
 
 export interface Settings {
+  openai_configured?: boolean;
+  openai_model?: string | null;
+  openai_max_pages?: number;
   local_ocr?: boolean;
   mode: "demo" | "openai_test" | "private";
   max_bytes: number;
@@ -182,6 +194,7 @@ export interface Settings {
 }
 
 export interface Start {
+  pages?: Array<number> | null;
   revision: number;
   approve_external: boolean;
 }
@@ -237,7 +250,11 @@ export interface Decision {
 }
 
 export interface Plan {
-  basis: string;
+  basis: "original_ocr" | "selected_pages";
   external_call: boolean;
   items: Array<Decision>;
+}
+
+export interface OpenAIAccess {
+  model: string;
 }

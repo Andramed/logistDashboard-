@@ -1,6 +1,26 @@
-# Transport Control Center · Toyota / Import OCR (T02–T06)
+# Transport Control Center · Ordere Toyota (T02–T07)
 
-Folosește Python 3.12 sau 3.13 și Node.js 24. Din Toyota-OCR, în PowerShell:
+Pentru utilizare pe Windows, urmează [primul order cu OpenAI](../README.md). Pentru cod și teste, vezi [stadiul proiectului](START-CODEX.md) și [specificațiile Toyota](Toyota-OCR-Specificatii.md).
+
+## Recunoaștere OpenAI în aplicație (T07)
+
+- `PORNESTE-OPENAI.bat` pornește `start_openai.py`. Acesta servește interfața compilată și API-ul numai la `127.0.0.1:8765`. Deschide ruta `/toyota/import` din linkul nou la fiecare pornire. Sesiunea aleatorie ajunge în `sessionStorage`, apoi cererile locale folosesc antetul `X-Toyota-Session`. Cheia OpenAI rămâne pe server. Nu distribui linkul. Acesta este un serviciu pentru un singur operator pe un calculator privat.
+- Aplicația citește `OPENAI_API_KEY` și opțional `OPENAI_PROJECT_ID` din mediu sau din `Toyota-OCR/.env`. O pereche separată `OPENAI_PRIVATE_API_KEY` și `OPENAI_PRIVATE_PROJECT_ID` are prioritate. Nu combina proiectul privat cu proiectul de test care permite partajare. Dacă ai setat doar ID-ul privat, completează cheia privată. Variabilele OpenAI sunt eliminate înainte de lansarea proceselor auxiliare.
+- `GET /settings` anunță modul privat, modelul, limita de pagini și existența configurării. `POST /openai/check` solicită explicit `GET /v1/models/{model}` fără document sau generare. Niciun apel OpenAI nu este inițiat la pornire, încărcarea PDF-ului, selectarea paginilor sau reîncărcarea filei.
+- `POST /imports?mode=private` salvează un PDF autorizat local. `GET /imports/{id}/plan` întoarce paginile disponibile. `GET /imports/{id}/preview/{page}` returnează un JPEG creat de `pdf_worker.py` într-un proces izolat. Pentru fiecare cerere, utilizatorul alege 1–3 pagini în ordinea fizică, verifică imaginile și aprobă explicit costul posibil. Sunt transmise imaginile integrale, fără atașamente, metadate PDF sau text ascuns.
+- `POST /imports/{id}/recognize` cere revizia curentă, `approve_external=true` și `pages` pentru privat. `openai_orders.py` folosește GPT-5.4 cu detaliu ridicat, instrucțiunile Toyota și schema strictă a modelului `Extraction`. Verifică bugetul, numără tokenii prin `POST /v1/responses/input_tokens`, rezervă local, apoi generează prin `POST /v1/responses` cu `store=false`. Ambele cereri conțin imagini. Nu se face o a doua generare automată. Verifică [politica de date](https://developers.openai.com/api/docs/guides/your-data/) și setările propriului proiect.
+- `Job.openai_batches` înregistrează paginile, modelul, amprenta instrucțiunilor, consumul disponibil și codul de eroare pentru fiecare încercare. Paginile indicate de model sunt validate și convertite în pozițiile din PDF. Orderele noi se adaugă după cele existente. Salvarea modifică numai `draft`. Paginile deja analizate cu succes și cele atribuite manual sunt excluse din plan. O întrerupere nu duce la retrimitere. Păstrează corecțiile și verifică [Usage](https://platform.openai.com/usage) înainte de o nouă aprobare.
+- Bugetul lansatorului și importurile se află în `Toyota-OCR/data`. La o migrare, oprește aplicația înainte să copiezi întregul director într-o destinație goală. O copie nouă fără acest director nu cunoaște consumul sau importurile anterioare. Nu expune serviciul în rețea.
+
+## Dezvoltare și pornire manuală
+
+La o instalare din surse poți folosi Git, Python 3.12 și Node.js 24. Pentru o copie publicată, clonează ramura care include această versiune. Într-o copie curată, actualizările deja publicate se preiau cu `git pull --ff-only`. Modificările dintr-o altă copie locală sau Cloud trebuie transferate separat.
+
+Din `Toyota-OCR`, pregătește mediul așa cum este arătat mai jos. Pentru OpenAI, în loc să pornești `local_server.py` și Vite, rulează `.\.venv\Scripts\python.exe -B start_openai.py` sau folosește lansatorul privat. Prima compilare din surse folosește Node.js. Arhiva cu interfața precompilată nu necesită Node.js pentru pornirea privată.
+
+### Server fără OpenAI și Vite
+
+În PowerShell, din Toyota-OCR, folosește comenzile următoare.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -13,33 +33,33 @@ $env:TOYOTA_OCR_DATA = "$PWD\data"
 
 În Linux folosește `python -m venv .venv`, înlocuiește executabilul Python cu `.venv/bin/python` și setează `export TOYOTA_OCR_DATA="$PWD/data"` înainte de pornire.
 
-În al doilea terminal, din Toyota-OCR:
+În al doilea terminal, pornește clientul web din același director.
 
 ```sh
 cd web
 npm run dev
 ```
 
-Deschide http://127.0.0.1:5173/toyota/import și apasă „Folosește PDF-ul de test” sau trage examples/Toyota-DEMO.pdf în pagină. Verifică planul și apasă „Începe recunoașterea”. Rezultatul simulat conține două fișe pe o pagină. Nu se apelează servicii AI. Panoul de buget se deschide din săgeata de lângă „Buget zilnic”.
+Deschide http://127.0.0.1:5173/toyota/import și apasă „Folosește PDF-ul de test” sau trage examples/Toyota-DEMO.pdf în pagină. Verifică planul și apasă „Începe recunoașterea”. Rezultatul simulat conține două ordere pe o pagină. Nu se apelează servicii AI. Panoul de buget se deschide din săgeata de lângă „Buget zilnic”.
 
-Serviciul local salvează în SQLite. După repornire, selectează din nou PDF-ul de test pentru a redeschide importul. Reîncărcarea în aceeași filă reia citirea prin GET. Apasă „Verifică fișele” pentru editare. După salvare și verificarea tuturor deciziilor, deschide „Rezumat” pentru confirmarea Demo. Vezi [pașii de test](../README.md).
+Serviciul local salvează în SQLite. După repornire, selectează din nou PDF-ul de test pentru a redeschide importul. Reîncărcarea în aceeași filă reia citirea prin GET. Apasă „Verifică orderele” pentru editare. După salvare și verificarea tuturor deciziilor, deschide „Rezumat” pentru confirmarea Demo. Vezi [pașii de test](../README.md).
 
-În web, rulează `npm run typecheck`, `npm run build` și `npm test`. Dacă lipsește Chromium din /usr/bin/chromium, instalează-l pentru Playwright cu `npx playwright install chromium`. Testele pornesc instanțe separate pe 5174 și 8766. Pentru dezvoltare folosește Vite cu proxy, deoarece fișierele statice din dist nu includ serverul Python.
+În web, rulează `npm run typecheck`, `npm run build` și `npm test`. Dacă lipsește Chromium din /usr/bin/chromium, instalează-l pentru Playwright cu `npx playwright install chromium`. Testele pornesc instanțe separate pe 5174, 8766 și 8767. Probele OpenAI folosesc interfața compilată, documente fictive și un transport de test local. Pentru dezvoltare folosește Vite cu proxy, deoarece fișierele statice din dist nu includ serverul Python.
 
 ---
 
-# Toyota OCR · kit pentru Codex
+## Instrumente de dezvoltare
 
-Citește mai întâi **Toyota-OCR-Specificatii.md**. Secțiunea 2 conține instrucțiunea FE. Secțiunea 4 descrie serviciul BE. Codul este un pilot local pentru verificarea contractului dintre ele. Niciun pas offline nu necesită cheie OpenAI.
+Citește mai întâi **Toyota-OCR-Specificatii.md**. Secțiunea 2 descrie interfața. Secțiunea 4 descrie serviciul și contractul HTTP. Niciun pas offline nu necesită cheie OpenAI.
 
-## Proba Toyota 0.4
+### Proba Toyota cu date de referință
 
 După instalarea bibliotecilor, rulează `python pilot.py toyota` pentru cele patru cazuri sintetice. Deschide `examples/toyota-review.json` pentru rezultatul complet sau `examples/toyota-actions.json` pentru datele de intrare. Nu este necesară nicio conexiune externă. Cazurile sunt independente de PDF-ul fictiv folosit de server.
 
 - LTM 112 · DKV509 · GEF 0071 · Dostavka → încărcat, spre punctul de încărcare TMMF.
 - LTM 113 · DDV104 · Zagruzka → gol, urmează încărcarea.
 - LTM 014 · CAP007 · Check → etapa camionului trebuie stabilită. Nota de jos „Zagruzka 06:00” este anulată.
-- LTM 115 · DKV103 · Zagruzka + Dostavka → două etape în aceeași fișă. GEF 1 este remorca actuală, GEF 2 este următoarea.
+- LTM 115 · DKV103 · Zagruzka + Dostavka → două etape în același order. GEF 1 este remorca actuală, GEF 2 este următoarea.
 
 Modifică datele în ciornă. Serverul recalculează `operations` după salvare. Testele acoperă ghidajul pentru operator, fără localizare GPS ori confirmarea activității reale în trafic.
 
@@ -74,8 +94,8 @@ Pornește serviciul FastAPI și Vite ca mai sus. Alege **OCR local** și urmeaz�
 
 - `GET /settings` păstrează modul implicit Demo. Când `local_ocr` este activ, `POST /imports?mode=local_review` acceptă alte PDF-uri. Deduplicarea după SHA-256 este separată pentru fiecare mod. Limitele sunt 10 MiB și 1–100 de pagini.
 - `pdf_worker.py` verifică documentul într-un proces separat. La pornirea explicită a recunoașterii, extrage stratul text și apelează `windows_ocr.py` prin WinRT. PDF-ul este transmis în memorie. Procesul are limite de durată și memorie, iar randarea este limitată la 1600 × 2400 pixeli. Planul local are zero tokeni și niciun model extern.
-- `local_recognition.py` folosește ancore de formular, identificatori și pozițiile liniilor. Indexul `ocr_pages` include paginile fără fișe, rotația, limbile și textul pentru verificare. Vizualizarea textului este limitată la 32.000 de caractere pe pagină. PDF-ul rămâne sursa completă. Separarea automată urmărește antete dispuse vertical. Pentru alte aranjamente, corectează manual asocierile. Stratul text fără poziții nu stabilește prioritatea colțurilor.
-- La repornire se reiau lucrările întrerupte în `processing`. La o eroare de motor verifică limbile instalate și folosește **Reîncearcă OCR**. Un eșec de pagină rămâne vizibil în verificare. Nicio comandă nu se confirmă automat.
+- `local_recognition.py` folosește ancore de formular, identificatori și pozițiile liniilor. Indexul `ocr_pages` include paginile fără ordere, rotația, limbile și textul pentru verificare. Vizualizarea textului este limitată la 32.000 de caractere pe pagină. PDF-ul rămâne sursa completă. Separarea automată urmărește antete dispuse vertical. Pentru alte aranjamente, corectează manual asocierile. Stratul text fără poziții nu stabilește prioritatea colțurilor.
+- La repornire se reiau lucrările întrerupte în `processing`. La o eroare de motor verifică limbile instalate și folosește **Reîncearcă OCR**. Un eșec de pagină rămâne vizibil în verificare. Niciun order nu se confirmă automat.
 - Probele `web/test/local.spec.ts` folosesc OCR real pe PDF-uri fictive generate la rulare, cu o bază temporară separată. Pentru rezultate comparabile instalează OCR în engleză. Poți selecta browserul local cu `$env:TOYOTA_TEST_BROWSER = "C:\Program Files\Google\Chrome\Application\chrome.exe"` înainte de `npm test`.
 
 ## Instrumentul C# separat pentru Windows
@@ -111,11 +131,11 @@ python pilot.py plan examples/ocr.json
 python pilot.py plan ../Toyota-OCR-Setul-2.json
 ```
 
-Ultima comandă presupune că ai pus ciorna reală separat, în directorul părinte. Comanda plan citește o extragere structurată sau un Job local. Evaluează citirea inițială și nu transmite date. Categoriile sunt local, mini, full și review. Proba pentru PDF-ul sintetic cu două comenzi pe o pagină alege GPT-5.4.
+Ultima comandă presupune că ai pus ciorna reală separat, în directorul părinte. Comanda plan citește o extragere structurată sau un Job local. Evaluează citirea inițială și nu transmite date. Categoriile sunt local, mini, full și review. Proba pentru PDF-ul sintetic cu două ordere pe o pagină alege GPT-5.4.
 
 - În `budget.json` profilul `build` are 250.000 de tokeni pentru grupa advanced și 2.500.000 pentru standard. Pilotul alocă 80% și oprește generarea peste 200.000, respectiv 2.000.000. Poți reduce `toyota_percent`, seta `profile` la `off` sau micșora `max_request_tokens` față de 24.000.
 - `python pilot.py external-usage advanced 12000` este un exemplu de actualizare locală. Folosește cifra reală de azi din afara pilotului. Pentru mini alege `standard`. Valoarea este un total pe zi UTC și se păstrează cea mai mare raportare. Nu include încă o dată consumul înregistrat deja de pilot.
-- Registrul SQLite se află în `~/.toyota-ocr/tokens.sqlite3`. Opțional, definește un director permanent prin `TOYOTA_OCR_DATA` pentru toate procesele, înainte de prima utilizare. Nu șterge registrul și nu schimba directorul în timpul zilei. Altfel, consumul cunoscut local poate deveni incomplet.
+- Registrul SQLite al instrumentului din terminal se află implicit în `~/.toyota-ocr/tokens.sqlite3`. Pentru a folosi registrul aplicației, indică directorul permanent Toyota-OCR/data prin `TOYOTA_OCR_DATA` pentru toate procesele, înainte de prima utilizare. Nu șterge registrul și nu schimba directorul în timpul zilei. Altfel, consumul cunoscut local poate deveni incomplet.
 - `DAILY_LIMIT`, `REQUEST_LIMIT` sau `UTC_RESET_NEAR` opresc cererea. Pentru `USAGE_UNKNOWN`, `CHECK_USAGE_BEFORE_RETRY` sau erori de transport verifică panoul și [Usage](https://platform.openai.com/usage). Nu repeta automat cererea. Când registrul nu poate fi deschis, apelurile rămân blocate.
 - Acest registru nu este sincronizat cu OpenAI. Cele două limite locale nu garantează cost zero. Pentru consum API zero folosește numai funcțiile offline.
 
@@ -127,11 +147,11 @@ Această comandă rulează separat de serverul simulat. Pentru exemplul fictiv f
 
 ## Fișiere importante
 
-- `contract/openapi.json` descrie cele nouă rute API, inclusiv bugetul și planul.
+- `contract/openapi.json` descrie cele 11 rute API, inclusiv verificarea modelului și previzualizarea locală.
 - `contract/recognition.schema.json` este schema de recunoaștere trimisă prin text.format.
 - `prompt.txt` definește cum vor fi citite paginile, notele și câmpurile.
 - `domain.py` definește modelele și regulile verificabile local.
 - `toyota_rules.py` interpretează compania, numărul de bord, linia, numerele GEF și acțiunile din antet.
 - `routing.py` alege modelul. `budget.py` verifică plafoanele și rezervările. `budget_panel.py` afișează contoarele.
-- `test_pilot.py`, `test_toyota.py`, `test_priority.py` și `test_budget.py` conțin împreună 66 de teste, inclusiv schimbul real de cereri HTTP între client și serverul local.
-- `ToyotaLocal.cs` rămâne disponibil separat. Formularul folosește `classify.py` local, fără apeluri OpenAI.
+- `test_pilot.py`, `test_toyota.py`, `test_priority.py` și `test_budget.py` verifică regulile, contractul și bugetul. test_openai_orders.py și web/test/openai.spec.ts verifică modul privat cu răspunsuri controlate.
+- `ToyotaLocal.cs` rămâne disponibil separat. În modul OCR local, clasificarea nu apelează OpenAI.

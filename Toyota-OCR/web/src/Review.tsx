@@ -2,9 +2,16 @@ import { count, Summary } from "./Summary";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Save, Check } from "lucide-react";
 import type { Job, OrderDraft } from "./api/contract";
-import { api, ToyotaError } from "./api/toyota";
+import {
+  analyzedPages,
+  api,
+  modeAllowed,
+  modeName,
+  ToyotaError,
+} from "./api/toyota";
 import { Scan } from "./Scan";
 import { Editor } from "./Editor";
+import { InitialReadings } from "./InitialReadings";
 import {
   evidence,
   merge,
@@ -162,7 +169,7 @@ export default function Review({
       if (o.pages.length > 1) {
         const cut = Number(
           prompt(
-            "Prima pagină a fișei separate · " + o.pages.join(", "),
+            "Prima pagină a orderului separat · " + o.pages.join(", "),
             String(o.pages[1]),
           ),
         );
@@ -184,7 +191,7 @@ export default function Review({
     const preview = items
       .map(
         (v, i) =>
-          "Fișa " +
+          "Orderul " +
           (i + 1) +
           " · " +
           (v.truck || "—") +
@@ -199,9 +206,9 @@ export default function Review({
           preview +
           "\nVerificările vor fi resetate. " +
           (kind === "Separă"
-            ? "Datele sunt copiate. Corectează fiecare fișă."
+            ? "Datele sunt copiate. Corectează fiecare order."
             : kind === "Reunește"
-              ? "Păstrăm identificatorii primei fișe și diferențele în observații."
+              ? "Păstrăm identificatorii primului order și diferențele în observații."
               : ""),
       )
     )
@@ -222,13 +229,7 @@ export default function Review({
     const s = signal.current.signal;
     try {
       const config = await api.settings(s);
-      if (
-        config.mode !== "demo" ||
-        (job.mode !== "demo" &&
-          !(job.mode === "local_review" && config.local_ocr)) ||
-        config.external_processing ||
-        config.may_incur_cost
-      )
+      if (!modeAllowed(config, job.mode))
         throw Error("Verifică disponibilitatea modului local.");
       const payload = structuredClone(draft);
       payload.source_orders = origins;
@@ -301,7 +302,7 @@ export default function Review({
           {d.route || "—"} · {trailer(d, op)}
         </span>
         {(d.decision === "include" ||
-          (job.mode === "local_review" && d.decision === "pending")) &&
+          (job.mode !== "demo" && d.decision === "pending")) &&
           op?.stages.map((s) => (
             <small key={s.action_index}>
               {d.decision === "pending" && "Propunere · "}
@@ -355,10 +356,32 @@ export default function Review({
         }}
       />
     );
-  if (!o && !job.ocr_pages?.length)
+  const analyzed = analyzedPages(job);
+  const newBatches =
+    job.mode === "private" &&
+    job.openai_batches?.length !== conflict?.openai_batches?.length;
+  const pages =
+    job.mode === "private"
+      ? Array.from({ length: job.page_count }, (_, i) => {
+          const sent = analyzed.has(i + 1);
+          return {
+            page: i + 1,
+            label: sent ? "Analizată de OpenAI" : "Neanalizată",
+          };
+        })
+      : job.ocr_pages?.map((p) => ({
+          page: p.page,
+          label:
+            p.status === "failed"
+              ? "OCR nereușit"
+              : p.template === "UNKNOWN"
+                ? "Formular necunoscut"
+                : p.template,
+        }));
+  if (!o && !pages?.length)
     return (
       <main>
-        <p>Nu există fișe de verificat.</p>
+        <p>Nu există ordere de verificat.</p>
         <button onClick={back}>Înapoi la import</button>
       </main>
     );
@@ -373,14 +396,12 @@ export default function Review({
         >
           <ArrowLeft /> Import
         </button>
-        <h1>Verificare fișe</h1>
-        <label>
-          {job.mode === "demo" ? "Demo · date fictive" : "OCR local · Windows"}
-        </label>
+        <h1>Verificare ordere</h1>
+        <label>{modeName(job.mode)}</label>
         <span>
           {count(orders.length)} · {job.page_count}{" "}
           {job.page_count === 1 ? "pagină" : "pagini"} · {checked.length}{" "}
-          {checked.length === 1 ? "verificată" : "verificate"}
+          {checked.length === 1 ? "verificat" : "verificate"}
         </span>
       </div>
       <div className="workspace">
@@ -388,7 +409,7 @@ export default function Review({
           {orders.length ? (
             <>
               <select
-                aria-label="Filtrează fișele"
+                aria-label="Filtrează orderele"
                 value={filter}
                 onChange={(e) => filterBy(e.target.value)}
               >
@@ -399,15 +420,15 @@ export default function Review({
                 ))}
               </select>
               <div className="cards">{visible.map(card)}</div>
-              {!visible.length && <p>Nicio fișă în filtru.</p>}
+              {!visible.length && <p>Niciun order în filtru.</p>}
               <select
                 className="mobile"
-                aria-label="Alege fișa"
+                aria-label="Alege orderul"
                 value={visible.includes(index) ? index : ""}
                 onChange={(e) => choose(Number(e.target.value))}
               >
                 <option disabled value="">
-                  Alege fișa
+                  Alege orderul
                 </option>
                 {visible.map((i) => (
                   <option key={i} value={i}>
@@ -419,9 +440,7 @@ export default function Review({
           ) : (
             <div className="emptyOrders">
               <b>Verificare manuală</b>
-              <p>
-                Selectează o pagină și creează o fișă pentru fiecare comandă.
-              </p>
+              <p>Selectează pagina sursă și adaugă manual fiecare order.</p>
             </div>
           )}
           <div className="tools mobile">
@@ -451,7 +470,7 @@ export default function Review({
               last.current = e.target;
           }}
         >
-          {job.ocr_pages && (
+          {pages && (
             <fieldset
               className="pageIndex"
               disabled={busy}
@@ -477,14 +496,9 @@ export default function Review({
                 value={page}
                 onChange={(e) => go(Number(e.target.value))}
               >
-                {job.ocr_pages.map((p) => (
+                {pages.map((p) => (
                   <option key={p.page} value={p.page}>
-                    Pag. {p.page} ·{" "}
-                    {p.status === "failed"
-                      ? "OCR nereușit"
-                      : p.template === "UNKNOWN"
-                        ? "Formular necunoscut"
-                        : p.template}{" "}
+                    Pag. {p.page} · {p.label}{" "}
                     {draft.unassigned_pages.includes(p.page)
                       ? "· neatribuită"
                       : ""}
@@ -498,45 +512,61 @@ export default function Review({
                     onClick={togglePage}
                   >
                     {o.pages.includes(page)
-                      ? "Scoate din fișă"
-                      : "Adaugă la fișa " + (index + 1)}
+                      ? "Scoate din order"
+                      : "Adaugă la orderul " + (index + 1)}
                   </button>
                 )}
                 <button onClick={() => reorganize("Adaugă")}>
-                  Fișă nouă pe pag. {page}
+                  Order nou pe pag. {page}
                 </button>
                 <button className="mobile" onClick={() => show("Original")}>
                   Vezi pagina
                 </button>
               </div>
-              <details key={page}>
-                <summary>
-                  Text citit · pag. {page} ·{" "}
-                  {job.ocr_pages[page - 1]?.languages.join(" + ").toUpperCase()}
-                </summary>
-                <pre>
-                  {job.ocr_pages[page - 1]?.text ||
-                    "Fără text recunoscut. Verifică originalul."}
-                </pre>
-              </details>
+              {job.ocr_pages && (
+                <details key={page}>
+                  <summary>
+                    Text citit · pag. {page} ·{" "}
+                    {job.ocr_pages[page - 1]?.languages
+                      .join(" + ")
+                      .toUpperCase()}
+                  </summary>
+                  <pre>
+                    {job.ocr_pages[page - 1]?.text ||
+                      "Fără text recunoscut. Verifică originalul."}
+                  </pre>
+                </details>
+              )}
             </fieldset>
           )}
           {!o ? (
             <p>
-              Nu am identificat fișe. Verifică originalul și creează manual o
-              fișă.
+              Nu am identificat ordere. Verifică originalul și creează manual un
+              order.
             </p>
           ) : (
             <>
               <h2>
-                Fișa {index + 1} · {o.truck || "Nespecificat"}
+                Orderul {index + 1} · {o.truck || "Nespecificat"}
               </h2>
               <small>
                 Pag. {o.pages.join(", ")} ·{" "}
-                {checked.includes(index) ? "Verificată" : "De verificat"}
+                {checked.includes(index) ? "Verificat" : "De verificat"}
               </small>
               <fieldset disabled={busy}>
-                {origins[index].length > 1 && (
+                {job.mode === "private" && (
+                  <InitialReadings
+                    key={index}
+                    orders={origins[index]
+                      .map((k) => source[k])
+                      .filter(Boolean)}
+                    go={(n) => {
+                      go(n);
+                      show("Original");
+                    }}
+                  />
+                )}
+                {job.mode !== "private" && origins[index].length > 1 && (
                   <details>
                     <summary>Citiri înainte de reunire ▾</summary>
                     {origins[index].map((k, n) => (
@@ -558,7 +588,7 @@ export default function Review({
                   go={go}
                 />
                 <details>
-                  <summary>Organizează fișele ▾</summary>
+                  <summary>Organizează orderele ▾</summary>
                   <div className="tools">
                     {["Adaugă", "Separă", "Reunește", "Sus", "Jos"].map((k) => (
                       <button
@@ -591,11 +621,24 @@ export default function Review({
               {differences(draft, conflict.draft).join("\n") ||
                 "Conținut identic"}
             </pre>
+            {conflict.status !== "review" && (
+              <p>
+                Importul a fost modificat în altă filă. Revino la import pentru
+                a vedea starea actuală.
+              </p>
+            )}
             {conflict.status === "review" && (
               <div className="tools">
-                <button onClick={() => resolve(conflict, true)}>
-                  Păstrează corecția locală
-                </button>
+                {newBatches ? (
+                  <p>
+                    S-au procesat alte pagini în altă filă. Încarcă noua
+                    versiune și verifică diferențele.
+                  </p>
+                ) : (
+                  <button onClick={() => resolve(conflict, true)}>
+                    Păstrează corecția locală
+                  </button>
+                )}
                 <button onClick={() => resolve(conflict, false)}>
                   Încarcă versiunea serverului
                 </button>
@@ -632,7 +675,7 @@ export default function Review({
                 )
               }
             >
-              Am verificat fișa
+              Am verificat orderul
             </button>
             <button
               onClick={() => {

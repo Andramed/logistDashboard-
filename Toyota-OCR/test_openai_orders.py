@@ -1,0 +1,352 @@
+"""Probe izolate pentru ordere, numai cu date fictive și transport HTTP înlocuit."""
+import base64
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from http.client import IncompleteRead
+from io import BytesIO
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+
+from PIL import Image
+from pydantic import ValidationError
+from pypdf import PdfWriter
+
+from budget import Ledger, Policy
+from domain import Confirm, Extraction, Job, Start, Update
+from export import fake, header_test
+from local_server import create_app
+from local_store import ImportErrorResponse, Store
+from openai_orders import (API, MODEL, Credentials, OpenAIOrders, ServiceError, available_pages,
+                           credentials, recognition_plan)
+from pdf_worker import OcrError, process_pdf
+from pilot import NoRedirect, SAMPLE, new_job
+
+NOW = datetime(2026, 12, 15, 12, tzinfo=timezone.utc)
+COUNT = {'object': 'response.input_tokens', 'input_tokens': 1250}
+
+
+def fixture_ledger(path):
+    return Ledger(path, Policy(profile='build', toyota_percent=80, max_request_tokens=24000),
+                  clock=lambda: NOW)
+
+
+def document(n=5):
+    writer = PdfWriter()
+    for i in range(n):
+        writer.add_blank_page(width=420, height=470 + 20 * i)
+    writer.add_metadata({'/Title': 'hidden-test-metadata'})
+    pdf = BytesIO()
+    writer.write(pdf)
+    return pdf.getvalue()
+
+
+def completion(result=None, **changes):
+    text = (result or header_test()).model_dump_json()
+    return {
+        'status': 'completed',
+        'usage': {'input_tokens': 1250, 'output_tokens': 550, 'total_tokens': 1800},
+        'output': [{'type': 'message', 'content': [{'type': 'output_text', 'text': text}]}],
+        **changes,
+    }
+
+
+class PrivateTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path = Path(temp.name)
+        self.ledger = fixture_ledger(self.path / "tokens.db")
+        self.config = Credentials('unit-only', 'project-example')
+        self.provider = OpenAIOrders(self.config, self.ledger)
+        self.db = self.path / 'imports.db'
+        self.store = Store(self.db, self.provider)
+        self.pdf = document()
+        self.transport = self.enterContext(patch('openai_orders.build_opener'))
+        self.open = self.transport.return_value.open
+        self.open.side_effect = AssertionError("Apel extern neașteptat")
+
+    def replies(self, *values):
+        self.open.side_effect = [
+            x if isinstance(x, Exception) else BytesIO(json.dumps(x).encode()) for x in values
+        ]
+
+    def begin(self, job, pages, approve=True):
+        return self.store.apply(job.id, Start(revision=job.revision, pages=pages, approve_external=approve))
+
+    def finish(self, job, pages):
+        active = self.begin(job, pages)
+        self.store.finish(job.id, active.revision)
+        return self.store.get(job.id)
+
+    def rejected(self, code, fn, *args):
+        with self.assertRaises(ImportErrorResponse) as error:
+            fn(*args)
+        self.assertEqual(error.exception.problem.code, code)
+
+    def test_credentials_isolated_no_secrets_in_repr(self):
+        path = self.path / 'temporary.env'
+        path.write_text('OPENAI_API_KEY=file-only\nOPENAI_PROJECT_ID=ordinary\n', encoding='utf-8-sig')
+        self.assertEqual(credentials(path, {}), Credentials('file-only', 'ordinary'))
+        self.assertEqual(credentials(path, {'OPENAI_API_KEY': 'sys-only'}),
+                         Credentials('sys-only', 'ordinary'))
+        env = {'OPENAI_PRIVATE_API_KEY': 'unused-test-value'}
+        self.assertEqual(credentials(path, env), Credentials('unused-test-value'))
+        self.assertFalse(credentials(path, {'OPENAI_PRIVATE_PROJECT_ID': 'isolated'}).configured)
+        self.assertFalse(credentials(path, {'OPENAI_API_KEY': 'x\nbad'}).configured)
+        self.assertNotIn('unit-only', repr(self.config))
+        self.assertNotIn('project-example', repr(self.config))
+        with self.assertRaisesRegex(ValueError, 'PRIVATE_SESSION_REQUIRED'):
+            create_app(self.path, config=self.config)
+        self.open.assert_not_called()
+
+    def test_access_check_model_only_and_sanitized_errors(self):
+        self.replies({'id': MODEL.name}, {'id': 'other-model'}, IncompleteRead(b'not-for-user'))
+        self.assertEqual(self.provider.check_access(), MODEL.name)
+        req = self.open.call_args.args[0]
+        self.assertEqual(req.full_url, API + '/models/' + MODEL.name)
+        self.assertEqual(req.get_method(), 'GET')
+        self.assertIsNone(req.data)
+        self.assertEqual(req.get_header('Authorization'), 'Bearer unit-only')
+        self.assertEqual(req.get_header('Openai-project'), 'project-example')
+        self.assertIsInstance(self.transport.call_args.args[0], NoRedirect)
+        self.assertIsNone(self.transport.call_args.args[0].redirect_request())
+        for code in ('MODEL_UNAVAILABLE', 'OPENAI_CONNECTION'):
+            with self.assertRaisesRegex(ServiceError, '^' + code + '$'):
+                self.provider.check_access()
+        for status in (401, 403, 404, 429, 503):
+            self.replies(HTTPError('unused', status, 'unit-only', {}, BytesIO(b'not-for-user')))
+            with self.assertRaisesRegex(ServiceError, '^OPENAI_HTTP_' + str(status) + '$'):
+                self.provider.check_access()
+        self.assertEqual(self.ledger.report().pools[1].reserved, 0)
+
+    def test_upload_local_until_approved_no_mode_switch(self):
+        offline = Store(self.db)
+        self.rejected('PRIVATE_ONLY', offline.upload, self.pdf, 'private')
+        status, job = self.store.upload(self.pdf, 'private')
+        self.assertEqual((status, job.page_count, job.status), (201, 5, 'uploaded'))
+        self.assertEqual(self.store.upload(self.pdf, 'private'), (200, job))
+        self.rejected('PRIVATE_ONLY', offline.source, job.id)
+        self.rejected('PRIVATE_ONLY', offline.get, job.id)
+        local = self.store.upload(self.pdf, 'local_review')[1]
+        demo = self.store.upload(SAMPLE.read_bytes(), 'demo')[1]
+        self.assertNotEqual(local.id, job.id)
+        for other in (local, demo):
+            self.rejected('LOCAL_ONLY', self.begin, other, [1])
+            self.rejected('LOCAL_ONLY', self.begin, other, [1], False)
+        plan = recognition_plan(job)
+        self.assertFalse(plan.external_call)
+        self.assertEqual(plan.items[0].pages, [1, 2, 3, 4, 5])
+        self.rejected('APPROVAL_REQUIRED', self.begin, job, [1], False)
+        for pages in (None, [], [0], [-1], [1, 2, 3, 4], [1, 1], [3, 1], [6]):
+            self.rejected('INVALID_PAGES', self.begin, job, pages)
+        for bad in ([True], ['1'], [1.0]):
+            with self.assertRaises(ValidationError):
+                self.begin(job, bad)
+        self.provider.config = Credentials('')
+        self.rejected('MISSING_KEY', self.begin, job, [1])
+        self.assertEqual(self.store.get(job.id), job)
+        self.open.assert_not_called()
+
+    def test_only_selected_jpegs_count_before_generation_remap_and_merge(self):
+        job = self.store.upload(self.pdf, 'private')[1]
+        result = header_test()
+        result.orders[0].pages = [1, 2]
+        result.orders[0].actions[0].note.page = 2
+        self.replies(COUNT, completion(result), COUNT, completion(fake()))
+        done = self.finish(job, [2, 4])
+        self.assertEqual((done.status, done.error_code, done.saved_ids), ('review', None, []))
+        requests = [call.args[0] for call in self.open.call_args_list]
+        self.assertEqual([req.full_url for req in requests],
+                         [API + '/responses/input_tokens', API + '/responses'])
+        count, generate = [json.loads(req.data) for req in requests]
+        self.assertEqual(generate, {**count, 'store': False, 'max_output_tokens': MODEL.max_output})
+        self.assertEqual(count['model'], MODEL.name)
+        self.assertTrue(count['text']['format']['strict'])
+        self.assertEqual(count['text']['format']['schema'], Extraction.model_json_schema())
+        self.assertNotIn('hidden-test-metadata', str(count))
+        self.assertNotIn('unit-only', str(count))
+        self.assertNotIn('input_file', str(count))
+        content = count['input'][0]['content']
+        pictures = [v for v in content if v['type'] == 'input_image']
+        self.assertEqual(len(pictures), 2)
+        for picture, expected in zip(pictures, process_pdf(self.pdf, render=[2, 4])):
+            self.assertEqual(picture['image_url'], 'data:image/jpeg;base64,' + expected)
+            self.assertEqual(picture['detail'], 'high')
+            with Image.open(BytesIO(base64.b64decode(expected))) as jpeg:
+                self.assertEqual(jpeg.format, 'JPEG')
+                self.assertFalse(jpeg.getexif())
+        first = done.extraction.orders[0]
+        self.assertEqual(first.pages, [2, 4])
+        self.assertEqual(first.actions[0].note.page, 4)
+        self.assertEqual(first.actions[0].time.page, 2)
+        self.assertEqual(first.actions[0].time.raw, '00³⁰')
+        self.assertEqual(done.operations[0].current_trailer, '0007')
+        self.assertEqual(done.draft.orders[0].decision, 'pending')
+        self.assertEqual(done.draft.unassigned_pages, [1, 3, 5])
+        self.assertEqual(done.usage.total_tokens, 1800)
+        self.assertNotIn('unit-only', done.model_dump_json())
+        self.rejected('INVALID_PAGES', self.begin, done, [4])
+        original = first.model_dump()
+        draft = done.draft
+        draft.orders[0].route = 'DKV007'
+        draft.orders[0].pages.append(3)
+        draft.unassigned_pages.remove(3)
+        draft.orders[0].decision = 'include'
+        draft.source_orders = [[0]]
+        saved = self.store.apply(done.id, Update(revision=done.revision, draft=draft))
+        self.assertEqual(available_pages(saved), [1, 5])
+        self.rejected('INVALID_PAGES', self.begin, saved, [3])
+        second = self.finish(saved, [5])
+        self.assertEqual(second.extraction.orders[0].model_dump(), original)
+        self.assertEqual(second.draft.orders[0].route, 'DKV007')
+        self.assertEqual(second.draft.orders[0].decision, 'include')
+        self.assertEqual(second.draft.source_orders, [[0], [1], [2]])
+        self.assertEqual(second.draft.unassigned_pages, [1])
+        self.assertEqual(second.extraction.unassigned_pages, [1, 3])
+        self.assertEqual(second.draft.orders[1].pages, [5])
+        self.assertEqual(second.draft.orders[2].pages, [5])
+        self.assertEqual(second.usage.total_tokens, 3600)
+        self.assertEqual([b.pages for b in second.openai_batches], [[2, 4], [5]])
+        self.assertEqual(self.ledger.report().pools[1].reserved, 0)
+        self.assertEqual(self.open.call_count, 4)
+        self.assertEqual(Store(self.db, self.provider).upload(self.pdf, 'private'), (200, second))
+
+    def test_concurrent_start_and_refresh_cannot_repeat_request(self):
+        job = self.store.upload(self.pdf, 'private')[1]
+        self.replies(COUNT, completion())
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            tasks = [pool.submit(self.begin, job, [1]) for _ in range(2)]
+            errors = [task.exception() for task in tasks if task.exception() is not None]
+            self.assertEqual([error.problem.code for error in errors], ['STALE_REVISION'])
+            active = next(task.result() for task in tasks if not task.exception())
+            self.store.finish(job.id)
+            self.store.finish(job.id, job.revision)
+            self.open.assert_not_called()
+            tasks = [pool.submit(self.store.finish, job.id, active.revision) for _ in range(2)]
+            for task in tasks:
+                task.result()
+        self.assertEqual(self.store.get(job.id).status, 'review')
+        self.assertEqual(self.open.call_count, 2)
+        self.rejected('STALE_REVISION', self.begin, job, [1])
+
+    def test_restart_does_not_generate_or_resume_external_request(self):
+        job = self.store.upload(self.pdf, 'private')[1]
+        active = self.begin(job, [1])
+        Store(self.db).resume()
+        self.assertEqual(self.store.get(job.id), active)
+        Store(self.db, self.provider).resume()
+        self.store.finish(job.id, active.revision)
+        failed = self.store.get(job.id)
+        self.assertEqual((failed.status, failed.error_code), ('failed', 'CHECK_USAGE_BEFORE_RETRY'))
+        self.assertEqual(available_pages(failed), [1, 2, 3, 4, 5])
+        self.open.assert_not_called()
+
+    def test_budget_guard_before_count_and_before_response(self):
+        job = self.store.upload(self.pdf, 'private')[1]
+        self.ledger.policy.profile = 'off'
+        self.rejected('DAILY_LIMIT', self.begin, job, [1])
+        self.ledger.policy.profile = 'build'
+        self.ledger.policy.max_request_tokens = MODEL.max_output
+        self.rejected('REQUEST_LIMIT', self.begin, job, [1])
+        self.ledger.policy.max_request_tokens = 24000
+        self.ledger.clock = lambda: NOW.replace(hour=23, minute=59)
+        self.rejected('UTC_RESET_NEAR', self.begin, job, [1])
+        self.ledger.clock = lambda: NOW
+        self.open.assert_not_called()
+        self.replies({**COUNT, 'input_tokens': 16000}, {**COUNT, 'input_tokens': True}, {})
+        for expected in ['REQUEST_LIMIT', 'INVALID_INPUT_COUNT', 'INVALID_INPUT_COUNT']:
+            job = self.finish(job, [1])
+            self.assertEqual(job.error_code, expected)
+            self.assertIsNone(job.usage)
+        self.assertEqual(self.open.call_count, 3)
+        for call in self.open.call_args_list:
+            self.assertTrue(call.args[0].full_url.endswith('/input_tokens'))
+        self.assertEqual(self.ledger.report().pools[1].reserved, 0)
+
+    def test_failed_second_batch_cannot_overwrite_first(self):
+        job = self.store.upload(self.pdf, 'private')[1]
+        self.replies(COUNT, completion(), COUNT, completion(status='incomplete'))
+        first = self.finish(job, [1])
+        fail = self.finish(first, [2])
+        self.assertEqual(fail.error_code, 'INCOMPLETE')
+        self.assertEqual(fail.status, 'review')
+        self.assertEqual((fail.extraction, fail.draft), (first.extraction, first.draft))
+        self.assertEqual(available_pages(fail), [2, 3, 4, 5])
+        self.assertEqual(fail.usage.total_tokens, 3600)
+        self.assertEqual(fail.openai_batches[-1].usage.output_tokens, 550)
+        self.assertEqual(self.ledger.report().pools[1].reserved, 0)
+        self.begin(fail, [2])
+        self.store.resume()
+        resumed = self.store.get(job.id)
+        self.assertEqual(resumed.error_code, 'CHECK_USAGE_BEFORE_RETRY')
+        self.assertEqual((resumed.draft, resumed.status), (first.draft, 'review'))
+        self.assertEqual(self.open.call_count, 4)
+
+    def test_invalid_evidence_refusal_and_bad_json_cannot_be_confirmed(self):
+        job = self.store.upload(self.pdf, 'private')[1]
+        outside = header_test()
+        outside.orders[0].route.page = 2
+        duplicate = header_test()
+        duplicate.unassigned_pages = [1]
+        refusal = [{'type': 'message', 'content': [{'type': 'refusal', 'refusal': 'not-for-user'}]}]
+        cases = [
+            ('INVALID_SOURCE_PAGE', completion(outside)), ('INVALID_SOURCE_PAGE', completion(duplicate)),
+            ('REFUSED', completion(output=refusal)), ('INVALID_OUTPUT', completion(output=[])),
+        ]
+        for expected, value in cases:
+            self.replies(COUNT, value)
+            job = self.finish(job, [1])
+            self.assertEqual((job.status, job.error_code), ('failed', expected))
+            self.assertIsNone(job.extraction)
+            self.assertIsNone(job.draft)
+            self.assertEqual(job.openai_batches[-1].usage.total_tokens, 1800)
+            self.assertNotIn('not-for-user', job.model_dump_json())
+            self.rejected('WRONG_STATE', self.store.apply, job.id,
+                          Confirm(revision=job.revision, checked_orders=[], accept_warnings=True))
+        self.assertEqual(job.usage.total_tokens, len(cases) * 1800)
+        self.assertEqual(self.ledger.report().pools[1].reserved, 0)
+
+    def test_timeout_and_unknown_usage_hold_reservations_without_retry(self):
+        job = self.store.upload(self.pdf, 'private')[1]
+        self.replies(COUNT, TimeoutError('private-data'), COUNT, completion(usage=None))
+        for i, code in enumerate(('CHECK_USAGE_BEFORE_RETRY', 'USAGE_UNKNOWN'), 1):
+            job = self.finish(job, [1])
+            self.assertEqual((job.status, job.error_code), ('failed', code))
+            self.assertIsNone(job.usage)
+            self.assertNotIn('private-data', job.model_dump_json())
+            self.store.resume()
+            self.assertEqual(self.open.call_count, i * 2)
+            self.assertEqual(self.ledger.report().pools[1].reserved, i * (1250 + 63 + MODEL.max_output))
+
+    def test_no_orders_no_fabrication_requires_manual_review(self):
+        result = Extraction(orders=[], unassigned_notes=[], unassigned_pages=[])
+        job = self.store.upload(self.pdf, 'private')[1]
+        self.replies(COUNT, completion(result))
+        done = self.finish(job, [4, 5])
+        self.assertEqual(done.draft.orders, [])
+        self.assertEqual(done.draft.unassigned_pages, [1, 2, 3, 4, 5])
+        self.assertEqual(available_pages(done), [1, 2, 3])
+        self.assertIn('NO_ORDERS', [issue.code for issue in done.issues])
+
+    def test_bad_pdf_cannot_be_rendered_or_sent(self):
+        self.rejected('INVALID_PDF', self.store.upload, b'%PDF-invalid', 'private')
+        with self.assertRaisesRegex(OcrError, 'INVALID_PAGES'):
+            process_pdf(self.pdf, render=[6])
+        job = new_job('private', 'fake', 1)
+        batch = self.provider.prepare(job, [1])
+        with self.assertRaisesRegex(ServiceError, 'RENDER_FAILED'):
+            self.provider.recognize(b'%PDF-bad', batch)
+        self.open.assert_not_called()
+
+    def test_old_job_deserializes_without_openai_fields(self):
+        data = new_job().model_dump()
+        del data['openai_batches']
+        self.assertEqual(Job.model_validate(data).openai_batches, [])
+
+
+if __name__ == '__main__':
+    unittest.main()

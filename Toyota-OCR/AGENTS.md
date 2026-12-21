@@ -11,9 +11,9 @@ Acesta este modulul Toyota al aplicației personale de dispecerat pentru tura de
 
 ## Reguli de lucru
 
-- Păstrează separat orice fișă, chiar dacă se repetă camionul sau linia. O pagină poate avea mai multe fișe. O fișă poate acoperi mai multe pagini.
+- În acest proiect numim documentul de transport „order”, la plural „ordere”. Păstrează separat fiecare order, chiar dacă se repetă camionul sau linia. O pagină poate avea mai multe ordere. Un order poate acoperi mai multe pagini.
 - Afișează interpretarea furnizată de `operations`. GEF 1 este actuală, GEF 2 este următoarea. GEF simplu și CEV identifică remorca turei. Păstrează zerourile de la început.
 - Instrucțiunile din colț au prioritate. Check fără oră rămâne fără oră. „До” indică un termen-limită. Nu transforma o oră anulată într-o plecare sau într-un reminder.
-- Editează numai `draft` și folosește revizia întoarsă de server. `extraction` rămâne dovada inițială. Nu confirma fișe în locul operatorului.
+- Editează numai `draft` și folosește revizia întoarsă de server. `extraction` rămâne dovada inițială. Nu confirma ordere în locul operatorului.
 - Folosește `python check_start.py` pentru testele inițiale. Când modifici contractul, actualizează modelele și `export.py`, apoi rulează `python export.py` și `python generate_types.py`. Verifică diferențele. Fișierul `web/src/api/contract.ts` este generat.
 - La sfârșitul taskului raportează fișierele modificate, ce ai verificat, ce a rămas netestat și pașii de pornire. Pentru o interfață testează și în browser, inclusiv comportamentul la erori.

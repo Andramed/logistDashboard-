@@ -33,8 +33,9 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="toyota-demo-") as work:
         env = dict(os.environ, TOYOTA_OCR_DATA=work, PYTHONUTF8="1")
-        for key in ("OPENAI_API_KEY", "OPENAI_PROJECT_ID"):
-            env.pop(key, None)
+        for key in list(env):
+            if key.upper().startswith(('OPENAI_', 'VITE_OPENAI_')):
+                env.pop(key)
         run(sys.executable, "-B", "generate_types.py", "--check")
         run(sys.executable, "-B", "-m", "unittest", "-q")
         TestHandler.api = Demo(Ledger(Path(work) / "demo.sqlite3"))

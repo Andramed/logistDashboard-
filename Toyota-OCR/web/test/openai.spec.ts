@@ -1,0 +1,298 @@
+import { test, expect, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+
+// Portul 8767 folosește bundle-ul de producție și înlocuiește strict transportul OpenAI.
+const origin = "http://127.0.0.1:8767";
+const home = origin + "/toyota/import";
+const base = origin + "/api/v1/toyota";
+const session = { "X-Toyota-Session": "playwright-session" };
+const button = (page: Page, name: string | RegExp) =>
+  page.getByRole("button", { name, exact: typeof name === "string" });
+const consent = (page: Page) =>
+  page.getByRole("checkbox", { name: /Am dreptul/ });
+const send = (page: Page) => button(page, /Trimite la OpenAI/);
+
+function pdf(n: number) {
+  const python =
+    process.platform === "win32"
+      ? ".venv\\Scripts\\python.exe"
+      : ".venv/bin/python";
+  return execFileSync(
+    python,
+    [
+      "-B",
+      "-c",
+      "from test_openai_orders import document; import sys; sys.stdout.buffer.write(document(" +
+        n +
+        "))",
+    ],
+    { cwd: ".." },
+  );
+}
+async function start(page: Page) {
+  await page.goto(home + "#session=playwright-session");
+  await expect(button(page, "OpenAI")).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(home);
+  await expect(page.getByText("Folosește PDF-ul de test")).toHaveCount(0);
+}
+async function upload(page: Page, n: number) {
+  await page.locator("input[type=file]").setInputFiles({
+    name: "ordere-test.pdf",
+    mimeType: "application/pdf",
+    buffer: pdf(n),
+  });
+}
+
+test("OpenAI · sesiunea protejează documentele, profilul și recunoașterea", async ({
+  request,
+  page,
+}) => {
+  const locked = await request.get(base + "/settings");
+  expect(locked.status()).toBe(403);
+  expect((await locked.json()).code).toBe("SESSION_REQUIRED");
+  const info = await request.get(base + "/settings", { headers: session });
+  expect(info.headers()["cache-control"]).toBe("no-store");
+  expect((await info.json()).openai_configured).toBe(true);
+  expect(await info.text()).not.toContain("browser-fixture");
+  const bad = await request.post(base + "/openai/check", {
+    headers: { ...session, Origin: "https://example.org" },
+  });
+  expect(bad.status()).toBe(403);
+  for (const path of [
+    "/.env",
+    "/data/imports.sqlite3",
+    "/api/v1/toyota/imports/unknown/source",
+  ]) {
+    expect((await request.get(origin + path)).ok()).toBe(false);
+  }
+  const response = await request.post(base + "/imports?mode=private", {
+    headers: { ...session, "Content-Type": "application/pdf" },
+    data: pdf(3),
+  });
+  const job = await response.json();
+  expect(job.status).toBe("uploaded");
+  const id = base + "/imports/" + job.id;
+  for (const path of ["", "/source", "/preview/1", "/plan"]) {
+    expect((await request.get(id + path)).status()).toBe(403);
+  }
+  expect(
+    (await request.get(id + "/preview/4", { headers: session })).status(),
+  ).toBe(422);
+  const data = { revision: job.revision, pages: [1], approve_external: false };
+  expect((await request.post(id + "/recognize", { data })).status()).toBe(403);
+  const unapproved = await request.post(id + "/recognize", {
+    data,
+    headers: session,
+  });
+  expect(unapproved.status()).toBe(422);
+  expect((await unapproved.json()).code).toBe("APPROVAL_REQUIRED");
+  await page.goto(home);
+  await expect(page.getByRole("alert")).toContainText("PORNESTE-OPENAI.bat");
+  await expect(button(page, "Alege PDF")).toBeDisabled();
+});
+
+test("OpenAI · verificare, previzualizare, consimțământ, corecție și încă un order", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 940 });
+  const posts: string[] = [];
+  const other: string[] = [];
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("request", (req) => {
+    if (
+      !req.url().startsWith(origin) &&
+      !req.url().startsWith("blob:") &&
+      !req.url().startsWith("data:")
+    )
+      other.push(req.url());
+    if (req.method() === "POST")
+      posts.push(new URL(req.url()).pathname.split("/").at(-1)!);
+  });
+  await start(page);
+  await expect(page.getByText("Cheie detectată local")).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath("openai-inceput.png"),
+    fullPage: true,
+  });
+  await button(page, "Verifică accesul").click();
+  await expect(page.getByText("Acces la model verificat")).toBeVisible();
+  await upload(page, 5);
+  await expect(button(page, "Pagina 1")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(send(page)).toBeDisabled();
+  await consent(page).check();
+  await button(page, "Pagina 3").click();
+  await expect(consent(page)).not.toBeChecked();
+  await button(page, "Pagina 1").click();
+  await button(page, "Vezi imaginile").click();
+  const preview = page.getByRole("img", { name: /Imaginea paginii 3/ });
+  await expect(preview).toBeVisible();
+  await expect
+    .poll(() =>
+      preview.evaluate((img) => (img as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(1000);
+  await button(page, "Închide previzualizarea").click();
+  await expect(send(page)).toBeDisabled();
+  await page.screenshot({
+    path: test.info().outputPath("openai-pagini.png"),
+    fullPage: true,
+  });
+  expect(posts).toEqual(["check", "imports"]);
+  await consent(page).check();
+  const submitted = page.waitForResponse((r) => r.url().endsWith("/recognize"));
+  await send(page).evaluate((b) => {
+    (b as HTMLButtonElement).click();
+    (b as HTMLButtonElement).click();
+  });
+  const post = await submitted;
+  expect(post.status()).toBe(202);
+  expect(post.request().postDataJSON()).toEqual({
+    revision: 1,
+    pages: [3],
+    approve_external: true,
+  });
+  await page.reload();
+  const review = button(page, "Verifică orderele");
+  await expect(review).toBeVisible();
+  expect(posts).toEqual(["check", "imports", "recognize"]);
+  await expect(page.getByText("Consum raportat de OpenAI")).toBeVisible();
+  await expect(
+    page.getByText(/Pagini analizate de OpenAI · 1 din 5/),
+  ).toBeVisible();
+  await expect(page.locator("article")).toContainText("Доставка ETA 00³⁰");
+  await expect(page.locator("article")).toContainText("ETA 00:30");
+  await review.click();
+  await expect(page.locator("canvas")).toBeVisible();
+  const fleet = page.getByLabel("Nr. de bord", { exact: true });
+  await expect(fleet).toHaveValue("9000");
+  const readings = page.locator(".initialReadings");
+  await readings.locator("summary").click();
+  await expect(readings).toContainText("Доставка ETA 00³⁰");
+  await expect(readings).toContainText("Interpretat 00:30");
+  await expect(readings).toContainText("Scris de mână");
+  await readings.locator("summary").click();
+  await fleet.fill("007");
+  await button(page, "Include").click();
+  await button(page, "Salvează ciorna").click();
+  await expect(page.getByText(/Ciornă salvată/)).toBeVisible();
+  await button(page, "Import").click();
+  await button(page, /Analizează alte pagini/).click();
+  await expect(button(page, "Pagina 3")).toHaveCount(0);
+  await expect(consent(page)).not.toBeChecked();
+  await consent(page).check();
+  await send(page).click();
+  await expect(
+    page.getByText(/Pagini analizate de OpenAI · 2 din 5/),
+  ).toBeVisible();
+  await expect(page.locator("article")).toHaveCount(2);
+  await review.click();
+  await expect(fleet).toHaveValue("007");
+  await readings.locator("summary").click();
+  await expect(readings).toContainText("LTM 9000");
+  await readings.locator("summary").click();
+  await expect(page.locator(".sheet")).toHaveCount(2);
+  await button(page, "Rezumat").click();
+  await expect(
+    page.getByText(/După confirmare nu mai poți adăuga/),
+  ).toBeVisible();
+  await expect(button(page, /Confirmă importul/)).toBeDisabled();
+  expect(posts).toEqual(["check", "imports", "recognize", "recognize"]);
+  expect(other).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("OpenAI · telefon, trei pagini, limită API, reîncărcare fără retrimitere", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let posts = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/recognize")) posts++;
+  });
+  await start(page);
+  await upload(page, 4);
+  await button(page, "Pagina 2").click();
+  await button(page, "Pagina 4").click();
+  await expect(button(page, "Pagina 3")).toBeDisabled();
+  await expect(send(page)).toHaveText(/3 pagini/);
+  await consent(page).check();
+  await page.screenshot({
+    path: test.info().outputPath("openai-mobil.png"),
+    fullPage: true,
+  });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await send(page).click();
+  await expect(page.getByRole("alert")).toContainText("Limită OpenAI atinsă");
+  await expect(page.getByText(/nu am reluat automat/i)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("Limită OpenAI atinsă");
+  await expect(send(page)).toBeDisabled();
+  await expect(consent(page)).not.toBeChecked();
+  expect(await page.content()).not.toContain("not-for-ui");
+  expect(posts).toBe(1);
+});
+
+test("OpenAI · lipsa cheii, acces refuzat și buget indisponibil", async ({
+  page,
+}) => {
+  await page.route("**/toyota/settings", async (r) => {
+    const data = await r.fetch();
+    await r.fulfill({
+      response: data,
+      json: { ...(await data.json()), openai_configured: false },
+    });
+  });
+  await start(page);
+  await expect(page.getByRole("alert")).toContainText("Cheia OpenAI lipsește");
+  await expect(button(page, "Verifică accesul")).toHaveCount(0);
+  await upload(page, 2);
+  await expect(consent(page)).toBeDisabled();
+  await expect(send(page)).toBeDisabled();
+  await page.unroute("**/toyota/settings");
+  await page.route("**/openai/check", (r) =>
+    r.fulfill({
+      status: 503,
+      json: { code: "OPENAI_HTTP_401", message: "test", issues: [] },
+    }),
+  );
+  await page.route("**/toyota/budget", (r) => r.abort());
+  await start(page);
+  await button(page, "Verifică accesul").click();
+  await expect(page.getByRole("alert")).toContainText(
+    "OpenAI nu a acceptat cheia",
+  );
+  await upload(page, 2);
+  await expect(page.getByRole("alert")).toContainText("Buget indisponibil");
+  await expect(send(page)).toBeDisabled();
+});
+
+test("OpenAI · verificare și confirmare locală explicită, fără o nouă analiză", async ({
+  page,
+}) => {
+  await start(page);
+  await upload(page, 1);
+  await consent(page).check();
+  await send(page).click();
+  await button(page, "Verifică orderele").click();
+  await button(page, "Include").click();
+  await button(page, "Am verificat orderul").click();
+  await button(page, "Salvează ciorna").click();
+  await expect(page.getByText(/Ciornă salvată/)).toBeVisible();
+  await button(page, "Rezumat").click();
+  const confirm = button(page, "Confirmă importul · 1 order");
+  await expect(confirm).toBeDisabled();
+  await page.getByRole("checkbox", { name: /Am consultat/ }).check();
+  await confirm.click();
+  await expect(page.getByText("Import local confirmat")).toBeVisible();
+  const id = await page.locator(".receipt code").textContent();
+  await button(page, "Închide importul").click();
+  await upload(page, 1);
+  await expect(page.locator(".receipt code")).toHaveText(id!);
+  await expect(send(page)).toHaveCount(0);
+});

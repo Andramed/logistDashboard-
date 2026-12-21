@@ -64,6 +64,8 @@ class Demo:
             return 200,j
         if obj.revision!=j.revision:
             return error(409,'STALE_REVISION','Reîncarcă versiunea curentă.')
+        if schema is Start and (obj.approve_external or obj.pages is not None):
+            return error(422,'LOCAL_ONLY','Demo nu transmite documente.')
         if schema is Start and j.status=='uploaded':
             j.status='processing';j.revision+=1
             self.ready_at=time.monotonic()+0.4
@@ -82,7 +84,7 @@ class Demo:
             if any(i.level=='block' for i in j.issues):
                 return error(422,'BLOCKED','Corectează erorile.',j.issues)
             if sorted(obj.checked_orders)!=list(range(len(j.draft.orders))) or (j.issues and not obj.accept_warnings):
-                return error(422,'NOT_REVIEWED','Verifică toate comenzile și avertismentele.',j.issues)
+                return error(422,'NOT_REVIEWED','Verifică toate orderele și avertismentele.',j.issues)
             j.status='confirmed';j.revision+=1
             j.saved_ids=[f'{j.id}-order-{i+1}' for i,o in enumerate(j.draft.orders) if o.decision=='include']
             self.confirm_key=obj

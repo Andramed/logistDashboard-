@@ -12,7 +12,7 @@ def panel(snapshot: Snapshot | None):
         cap=pool.local_cap
         percent=min(100,100*booked/cap) if cap else 0
         model='GPT-5.4 mini' if pool.group=='standard' else 'GPT-5.4'
-        cases='Note simple și liste clare' if pool.group=='standard' else 'Câmpuri ambigue și comenzi suprapuse'
+        cases='Note simple și liste clare' if pool.group=='standard' else 'Câmpuri ambigue și ordere pe aceeași pagină'
         state={'ok':'În limite','warning':'Buget redus','blocked':'Oprit'}[pool.state]
         rows=[('Intrare / ieșire',fmt(pool.input_tokens)+' / '+fmt(pool.output_tokens)),
               ('Consum Toyota',fmt(used)),('Rezervări în curs sau neconfirmate',fmt(pool.reserved)),
@@ -33,7 +33,7 @@ def panel(snapshot: Snapshot | None):
     else:
         content=f"""<div class="grid">{''.join(card(p) for p in snapshot.pools)}</div>
         <footer><b>Limita unei cereri este de {fmt(snapshot.max_request_tokens)} de tokeni.</b>
-        La depășirea bugetului, fișa rămâne pentru verificare manuală.
+        La depășirea bugetului, orderul rămâne pentru verificare manuală.
         <p>Ziua {escape(snapshot.day_utc)} UTC · Resetare la 00:00 UTC · Actualizare la 30 de secunde</p>
         </footer>"""
     return ("""<!doctype html><html lang="ro"><head><meta charset="utf-8">

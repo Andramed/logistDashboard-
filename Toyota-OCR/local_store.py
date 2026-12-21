@@ -9,6 +9,7 @@ from threading import Lock
 from domain import Confirm, Job, Problem, Start, Update, issues_for
 from local_recognition import extract
 from pdf_worker import OcrError, process_pdf
+from openai_orders import OpenAIOrders, ServiceError, append_orders, total_usage
 from pilot import SAMPLE_SHA, make_review, new_job, require_sample, sample_result
 from toyota_rules import operations, sync_trailer
 
@@ -21,7 +22,9 @@ class ImportErrorResponse(Exception):
 
 
 class Store:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, provider: OpenAIOrders | None = None):
+        self.provider = provider
+        self._ai_lock = Lock()
         self._ocr_lock = Lock()
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -48,12 +51,14 @@ class Store:
                     db.execute("BEGIN IMMEDIATE")
                 yield db
 
-    @staticmethod
-    def row(db, job_id):
+    def row(self, db, job_id):
         row = db.execute("SELECT job, confirmation FROM imports WHERE id=?", (job_id,)).fetchone()
         if row is None:
             raise ImportErrorResponse(404, "NOT_FOUND", "Import inexistent.")
-        return Job.model_validate_json(row[0]), row[1]
+        job = Job.model_validate_json(row[0])
+        if job.mode == 'private' and self.provider is None:
+            raise ImportErrorResponse(403, "PRIVATE_ONLY", "Deschide importul cu PORNESTE-OPENAI.bat.")
+        return job, row[1]
 
     def upload(self, pdf, mode="demo"):
         if mode == "demo":
@@ -62,8 +67,10 @@ class Store:
             except ValueError:
                 raise ImportErrorResponse(422, "DEMO_ONLY", "În simulare se acceptă doar PDF-ul de test.")
             digest, count = SAMPLE_SHA, None
-        elif mode == "local_review":
-            digest = "local:" + hashlib.sha256(pdf).hexdigest()
+        elif mode in ("local_review", "private"):
+            if mode == "private" and self.provider is None:
+                raise ImportErrorResponse(403, "PRIVATE_ONLY", "Pornește PORNESTE-OPENAI.bat.")
+            digest = ("openai:" if mode == "private" else "local:") + hashlib.sha256(pdf).hexdigest()
             with self.connection() as db:
                 row = db.execute("SELECT job FROM imports WHERE digest=?", (digest,)).fetchone()
                 if row:
@@ -88,7 +95,7 @@ class Store:
             row = db.execute("SELECT job FROM imports WHERE digest=?", (digest,)).fetchone()
             if row:
                 return 200, Job.model_validate_json(row[0])
-            prefix = "demo-" if mode == "demo" else "local-"
+            prefix = {"demo": "demo-", "local_review": "local-", "private": "ai-"}[mode]
             job = new_job(mode, prefix + secrets.token_hex(12), count)
             db.execute("INSERT INTO imports(id,digest,pdf,job) VALUES(?,?,?,?)",
                        (job.id, digest, pdf, job.model_dump_json()))
@@ -100,17 +107,43 @@ class Store:
 
     def source(self, job_id):
         with self.connection() as db:
+            self.row(db, job_id)
             row = db.execute("SELECT pdf FROM imports WHERE id=?", (job_id,)).fetchone()
             if row is None:
                 raise ImportErrorResponse(404, "NOT_FOUND", "Import inexistent.")
             return row[0]
 
-    def finish(self, job_id):
+    def _finish_private(self, job, revision):
+        # Numai sarcina creată la aprobarea acestei revizii are voie să inițieze apelul.
+        with self._ai_lock:
+            if self.get(job.id).revision != revision:
+                return
+            batch = job.openai_batches[-1]
+            try:
+                result = self.provider.recognize(self.source(job.id), batch)
+                append_orders(job, result)
+            except ServiceError as error:
+                job.error_code = batch.error_code = str(error)
+            except Exception:
+                # Un răspuns neașteptat nu trebuie să publice un rezultat parțial sau date brute.
+                job = self.get(job.id)
+                job.openai_batches[-1].usage = batch.usage
+                job.error_code = job.openai_batches[-1].error_code = 'CHECK_USAGE_BEFORE_RETRY'
+            job.usage = total_usage(job.openai_batches)
+            job.status = 'review' if job.draft is not None else 'failed'
+            job.revision += 1
+            self._publish(job, revision)
+
+    def finish(self, job_id, approved_revision=None):
         # Nu ținem tranzacția de scriere deschisă în timpul recunoașterii.
         job = self.get(job_id)
         if job.status != "processing":
             return
         revision = job.revision
+        if job.mode == "private":
+            if approved_revision == revision:
+                self._finish_private(job, revision)
+            return
         if job.mode == "demo":
             make_review(job, sample_result())
             self._publish(job, revision)
@@ -136,10 +169,25 @@ class Store:
 
     def resume(self, local=None):
         with self.connection() as db:
-            ids = [row[0] for row in db.execute(
-                "SELECT id FROM imports WHERE json_extract(job,'$.status')='processing'")]
-        for job_id in ids:
-            if local is None or (self.get(job_id).mode == "local_review") == local:
+            pending = db.execute(
+                "SELECT id, json_extract(job,'$.mode') FROM imports "
+                "WHERE json_extract(job,'$.status')='processing'").fetchall()
+        for job_id, mode in pending:
+            if mode == "private":
+                if self.provider is None or local is True:
+                    continue
+                # Un apel întrerupt ar putea fi deja facturat. Nu îl reluăm la pornire.
+                job = self.get(job_id)
+                if job.status != 'processing':
+                    continue
+                revision = job.revision
+                job.status = 'review' if job.draft is not None else 'failed'
+                job.error_code = 'CHECK_USAGE_BEFORE_RETRY'
+                if job.openai_batches:
+                    job.openai_batches[-1].error_code = job.error_code
+                job.revision += 1
+                self._publish(job, revision)
+            elif local is None or (mode == "local_review") == local:
                 self.finish(job_id)
 
     def apply(self, job_id, command):
@@ -149,9 +197,29 @@ class Store:
                 return job
             if command.revision != job.revision:
                 raise ImportErrorResponse(409, "STALE_REVISION", "Reîncarcă versiunea curentă.")
-            if isinstance(command, Start) and (job.status == "uploaded" or
+            if isinstance(command, Start) and job.mode == "private":
+                if job.status not in ("uploaded", "review", "failed"):
+                    raise ImportErrorResponse(409, "WRONG_STATE", "Acțiune indisponibilă în această stare.")
+                if not command.approve_external:
+                    raise ImportErrorResponse(422, "APPROVAL_REQUIRED", "Aprobă separat trimiterea paginilor și costul posibil.")
+                try:
+                    batch = self.provider.prepare(job, command.pages)
+                except ServiceError as error:
+                    messages = {
+                        'MISSING_KEY': 'Configurează cheia OpenAI pe server și repornește aplicația.',
+                        'INVALID_PAGES': 'Selectează pagini distincte, disponibile, în ordinea PDF-ului.',
+                        'DAILY_LIMIT': 'Bugetul zilnic este epuizat sau dezactivat.',
+                        'REQUEST_LIMIT': 'Plafonul pe cerere este prea mic pentru acest model.',
+                        'UTC_RESET_NEAR': 'Reîncearcă după ora 00:00 UTC.',
+                    }
+                    code = str(error)
+                    raise ImportErrorResponse(422, code, messages.get(code, "Registrul de buget este indisponibil."))
+                job.openai_batches.append(batch)
+                job.error_code = None
+                job.status = "processing"
+            elif isinstance(command, Start) and (job.status == "uploaded" or
                     (job.status == "failed" and job.mode == "local_review")):
-                if command.approve_external:
+                if command.approve_external or command.pages is not None:
                     raise ImportErrorResponse(422, "LOCAL_ONLY", "Procesarea externă nu este disponibilă.")
                 job.error_code = None
                 job.status = "processing"
@@ -161,7 +229,7 @@ class Store:
                 origins = command.draft.source_orders
                 if origins is not None and (len(origins) != len(command.draft.orders)
                         or any(i < 0 or i >= len(job.extraction.orders) for indices in origins for i in indices)):
-                    raise ImportErrorResponse(422, "SOURCE_ORDERS", "Verifică asocierea cu fișele originale.")
+                    raise ImportErrorResponse(422, "SOURCE_ORDERS", "Verifică asocierea cu orderele originale.")
                 job.draft = command.draft
                 for order in job.draft.orders:
                     sync_trailer(order)

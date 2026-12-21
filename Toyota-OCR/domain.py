@@ -4,7 +4,7 @@ from datetime import datetime
 import re
 from toyota_rules import (Operation, seed_ids, markers, identifiers, line_code, parts,
                           TimeRole, ActionKind, Origin, trailers, numbers, corner_indices, written_deadline)
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 class Model(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
@@ -112,6 +112,13 @@ class Usage(Model):
     input_tokens: int
     output_tokens: int
 
+class OpenAIBatch(Model):
+    pages: list[int]
+    model: str
+    prompt_version: str
+    usage: Usage | None = None
+    error_code: str | None = None
+
 class OcrPage(Model):
     page: int
     rotation: int
@@ -121,6 +128,7 @@ class OcrPage(Model):
     languages: list[str]
 
 class Job(Model):
+    openai_batches: list[OpenAIBatch] = Field(default_factory=list)
     ocr_pages: list[OcrPage] | None = None
     id: str
     status: Literal['uploaded','processing','review','failed','confirmed']
@@ -136,6 +144,9 @@ class Job(Model):
     operations: list[Operation]
 
 class Settings(Model):
+    openai_configured: bool = False
+    openai_model: str | None = None
+    openai_max_pages: int = 0
     local_ocr: bool = False
     mode: Literal['demo','openai_test','private']
     max_bytes: int
@@ -143,7 +154,11 @@ class Settings(Model):
     external_processing: bool
     may_incur_cost: bool
 
+class OpenAIAccess(Model):
+    model: str
+
 class Start(Model):
+    pages: list[int] | None = None
     revision: int
     approve_external: bool
 
@@ -255,11 +270,11 @@ def issues_for(x,d,n):
     def add(path,code,msg,level='block'):
         out.append(Issue(path=path,code=code,message=msg,level=level))
     if not d.orders:
-        add('/orders','NO_ORDERS','Adaugă cel puțin o comandă sau verifică documentul.')
+        add('/orders','NO_ORDERS','Adaugă cel puțin un order sau verifică documentul.')
     covered=set()
     seen=set()
     if d.orders and not any(o.decision=='include' for o in d.orders):
-        add('/orders','EMPTY_SELECTION','Selectează cel puțin o comandă pentru import.')
+        add('/orders','EMPTY_SELECTION','Selectează cel puțin un order pentru import.')
     for i,o in enumerate(d.orders):
         p=f'/orders/{i}'
         if not o.pages or any(not 1<=v<=n for v in o.pages):
@@ -317,15 +332,15 @@ def issues_for(x,d,n):
                 add(ap,'ACTION_REVIEW','Notă fără moment sau tip sigur. Nu se programează alerte.','review')
         ref=(o.order_ref or '').strip().upper()
         if not ref and not (o.route or '').strip():
-            add(p+'/route','REQUIRED','Completează codul liniei sau referința comenzii.')
+            add(p+'/route','REQUIRED','Completează codul liniei sau referința orderului.')
         if ref and ref in seen:
-            add(p+'/order_ref','DUPLICATE','Referința apare de două ori în PDF. Verifică separarea comenzilor.')
+            add(p+'/order_ref','DUPLICATE','Referința apare de două ori în PDF. Verifică separarea orderelor.')
         seen.add(ref)
         for field in ('truck','trailer'):
             if not (getattr(o,field) or '').strip():
                 add(p+'/'+field,'UNASSIGNED','Alocare nespecificată. Verifică ulterior.','review')
         if not o.stops:
-            add(p+'/stops','NO_STOPS','Fișă fără opriri identificate. Verifică sursa.','review')
+            add(p+'/stops','NO_STOPS','Order fără opriri identificate. Verifică sursa.','review')
         prev=None
         for j,s in enumerate(o.stops):
             q=p+f'/stops/{j}'
@@ -358,7 +373,7 @@ def issues_for(x,d,n):
                 prev=(dt,s.time_from)
     if (covered & set(d.unassigned_pages) or len(set(d.unassigned_pages)) != len(d.unassigned_pages)
             or (covered | set(d.unassigned_pages)) != set(range(1, n+1))):
-        add('/unassigned_pages','COVERAGE','Fiecare pagină trebuie asociată unei comenzi sau marcată separat.')
+        add('/unassigned_pages','COVERAGE','Fiecare pagină trebuie asociată unui order sau marcată separat.')
     if d.unassigned_pages or d.unassigned_notes:
         add('/unassigned_notes','UNASSIGNED','Confirmă separat paginile sau notele neatribuite.','review')
     for path,r in readings(x):
