@@ -4,15 +4,21 @@ Un **order** este documentul de transport. Poate ocupa mai multe pagini. Pe o pa
 
 ## Primul order cu OpenAI pe Windows
 
-1. Oprește versiunea veche cu **Ctrl+C** în consolă. Extrage arhiva într-un folder privat, de exemplu `C:\TransportControlCenter-OpenAI`. Deschide folderul extras.
+1. Oprește versiunea veche cu **Ctrl+C** în consolă. Dacă folosești Git, rulează `git pull --ff-only origin main` în folderul proiectului. Dacă folosești arhiva, extrage-o într-un folder privat și deschide folderul extras.
 2. Dacă ai configurat deja `OPENAI_API_KEY` în Windows, aplicația o citește la pornire. Dacă cheia este în vechiul `Toyota-OCR\.env`, copiază **doar pe calculatorul tău** acel fișier în noul folder `Toyota-OCR`. Nu trimite cheia, fișierul sau capturi ale consolei.
 3. Deschide **PORNESTE-OPENAI.bat**. La prima pornire, Python instalează bibliotecile. Lasă consola deschisă. Browserul se deschide automat în modul **OpenAI · ordere**. Dacă nu se deschide, folosește linkul complet din consolă. Linkul este privat și se schimbă la fiecare pornire.
-4. Apasă **Verifică accesul**. La succes apare **Acces la model verificat**. Butonul consultă modelul prin API fără să trimită documente. Soldul și permisiunea de generare se verifică separat.
+4. Apasă **Verifică accesul**. La succes apare **Acces la model verificat**. Alege din **Model OpenAI**. Aplicația pornește cu GPT-5.4 și afișează variantele generale GPT-6 acceptate pe care le listează proiectul tău. Verificarea cere doar lista de modele, fără documente. Soldul și permisiunea de generare se verifică separat.
 5. Apasă **Alege PDF**. Alege un PDF pe care ai voie să îl trimiți proiectului tău OpenAI. Pentru prima probă, selectează **o singură pagină cu un order complet**. Prima pagină este preselectată. O poți deselecta. Deschide **Vezi imaginile**.
 6. Verifică ce este vizibil, proiectul privat și posibilul cost API. Dacă ești de acord, bifează acordul și apasă **Trimite la OpenAI · 1 pagină**. Abia atunci pleacă imaginea. Lasă aplicația să termine.
 7. În rezultate verifică **Consum raportat de OpenAI**, numărul paginilor analizate și propunerile. Deschide **Verifică orderele** și apoi **Ce a citit OpenAI**. Compară textul, calitatea propusă și interpretarea cu pagina indicată înainte să corectezi. Pentru prima probă te poți opri după **Salvează ciorna**.
 
 **Important pentru documente reale.** Folosește un proiect API autorizat de companie, cu [partajarea voluntară dezactivată](https://platform.openai.com/settings/organization/data-controls/sharing). Tot ce este vizibil în imaginea paginii, inclusiv datele de contact și tarifele, ajunge la OpenAI. Pregătește o copie anonimizată când este necesar. Alegerea fișierului și previzualizarea rămân locale. După acord, serverul trimite imaginile pentru numărarea tokenilor și, dacă bugetul permite, pentru recunoaștere. Aplicația cere `store=false`. Se aplică politica de păstrare a datelor din proiectul tău.
+
+### Cum alegi modelul
+
+După **Verifică accesul**, caută în listă variantele GPT-6 disponibile. Lângă meniu vezi identificatorul API exact. Dacă apare numai GPT-5.4, verifică proiectul API și dreptul de citire a modelelor. Apariția în listă nu garantează că modelul acceptă imagini și răspunsuri structurate în proiectul tău.
+
+Poți schimba modelul și după ce ai ales paginile. O schimbare anulează acordul anterior. Alegerea rămâne în fila curentă până la o sesiune nouă. Verifică [tarifele API](https://openai.com/api/pricing/) înainte de a trimite. GPT-5.4 și GPT-6 împart plafonul local **Avansat**. La o eroare alegi tu dacă încerci alt model. În **Consum raportat de OpenAI** vezi separat paginile, modelul și tokenii fiecărei încercări.
 
 ## Ce verifici pe primul order
 

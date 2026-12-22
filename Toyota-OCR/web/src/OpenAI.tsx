@@ -18,7 +18,9 @@ const errors: Record<string, string> = {
   OPENAI_CONNECTION:
     "Nu am putut contacta OpenAI. Verifică internetul și accesul la api.openai.com.",
   MODEL_UNAVAILABLE:
-    "OpenAI nu a confirmat modelul solicitat. Verifică dacă proiectul are acces la GPT-5.4.",
+    "Nu am găsit un model compatibil în proiect. Verifică accesul la GPT-5.4 sau GPT-6.",
+  INVALID_MODEL_LIST:
+    "Lista de modele nu a putut fi citită. Reîncearcă verificarea.",
   SESSION_REQUIRED:
     "Redeschide aplicația folosind linkul din consola PORNESTE-OPENAI.bat.",
   OPENAI_HTTP_400:
@@ -28,7 +30,7 @@ const errors: Record<string, string> = {
   OPENAI_HTTP_403:
     "Proiectul nu are permisiunea cerută. Verifică accesul la model și drepturile cheii.",
   OPENAI_HTTP_404:
-    "Modelul nu este disponibil pentru acest proiect. Verifică accesul la GPT-5.4.",
+    "Modelul nu este disponibil. Actualizează lista prin „Verifică accesul” și alege un model.",
   OPENAI_HTTP_429:
     "Limită OpenAI atinsă. Verifică soldul, limitele și consumul în contul API înainte de o nouă cerere.",
   DAILY_LIMIT:
@@ -61,27 +63,69 @@ export function describeError(code: string) {
   );
 }
 
-export function Access({ settings }: { settings: Settings }) {
-  const [status, setStatus] = useState<"idle" | "checking" | "ok" | "error">(
-    "idle",
-  );
+const modelKey = "toyota.openaiModel";
+
+function displayModel(id: string) {
+  if (id.startsWith("gpt-5.4")) return "GPT-5.4";
+  const [, version, family] = id.split("-");
+  return "GPT-" + version + " " + family[0].toUpperCase() + family.slice(1);
+}
+
+export function useModel(
+  settings: Settings | undefined,
+  update: (s: Settings) => void,
+) {
+  const [choice, setChoice] = useState(() => sessionStorage.getItem(modelKey));
+  const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState("");
+  const models =
+    settings?.openai_models ??
+    (settings?.openai_model ? [settings.openai_model] : []);
+  const preferred = choice ?? settings?.openai_model ?? "";
+  const model = models.includes(preferred) ? preferred : "";
+
+  function select(name: string) {
+    sessionStorage.setItem(modelKey, name);
+    setChoice(name);
+  }
+
   async function check() {
-    if (status === "checking") return;
-    setStatus("checking");
+    if (checking || !settings) return;
+    setChecking(true);
+    setMessage("");
     try {
       const result = await api.checkOpenAI(AbortSignal.timeout(20000));
-      if (result.model !== settings.openai_model) throw Error();
-      setStatus("ok");
+      update({ ...settings, openai_models: result.models });
+      if (!result.models.includes(preferred)) select("");
     } catch (e) {
-      setMessage(
-        describeError(
-          e instanceof ToyotaError ? e.problem.code : "OPENAI_CONNECTION",
-        ),
-      );
-      setStatus("error");
+      const code =
+        e instanceof ToyotaError ? e.problem.code : "OPENAI_CONNECTION";
+      if (code === "MODEL_UNAVAILABLE") {
+        update({ ...settings, openai_models: [] });
+        select("");
+      }
+      setMessage(describeError(code));
+    } finally {
+      setChecking(false);
     }
   }
+  return { model, models, checking, message, select, check };
+}
+
+type ModelChoice = ReturnType<typeof useModel>;
+
+export function Access({
+  settings,
+  choice,
+  busy,
+  reset,
+}: {
+  settings: Settings;
+  choice: ModelChoice;
+  busy: boolean;
+  reset?: () => void;
+}) {
+  const { model, models, checking, message, select, check } = choice;
   if (!settings.openai_configured)
     return (
       <div className="aiInfo" role="alert">
@@ -89,29 +133,58 @@ export function Access({ settings }: { settings: Settings }) {
         <p>{errors.MISSING_KEY} Păstrează cheia pe calculatorul tău.</p>
       </div>
     );
+  const checked = !!settings.openai_models?.length && !message;
   return (
     <div className="aiInfo">
       <div className="aiLine">
-        <div>
-          <b>
-            <ShieldCheck />
-            {status === "ok"
-              ? "Acces la model verificat"
-              : "Cheie detectată local"}
-          </b>
-          <small>{settings.openai_model}</small>
-        </div>
-        <button disabled={status === "checking"} onClick={check}>
-          {status === "checking" ? "Se verifică…" : "Verifică accesul"}
+        <b>
+          <ShieldCheck />
+          {checked ? "Acces la model verificat" : "Cheie detectată local"}
+        </b>
+        <button
+          disabled={checking || busy}
+          onClick={() => {
+            reset?.();
+            void check();
+          }}
+        >
+          {checking ? "Se verifică…" : "Verifică accesul"}
         </button>
       </div>
-      {status === "error" ? (
+      <div className="modelPicker">
+        <label htmlFor="openai-model">Model OpenAI</label>
+        <select
+          id="openai-model"
+          disabled={busy || checking || !models.length}
+          value={model}
+          onChange={(e) => {
+            reset?.();
+            select(e.target.value);
+          }}
+        >
+          {!model && (
+            <option value="" disabled>
+              Alege modelul
+            </option>
+          )}
+          {models.map((id) => (
+            <option key={id} value={id}>
+              {displayModel(id)}
+            </option>
+          ))}
+        </select>
+        {model && <code>{model}</code>}
+      </div>
+      {message ? (
         <p role="alert">{message}</p>
       ) : (
         <small aria-live="polite">
-          {status === "ok"
-            ? "OpenAI a confirmat accesul la model. Verificarea nu testează soldul sau permisiunea de generare."
-            : "Verificarea contactează OpenAI fără documente și fără generare."}
+          {checked
+            ? (models.some((id) => id.startsWith("gpt-6"))
+                ? "Poți alege o variantă GPT-6. Tarifele diferă în funcție de model."
+                : "Proiectul nu listează nicio variantă GPT-6 acceptată de aplicație.") +
+              " Verificarea nu confirmă soldul sau dreptul de generare."
+            : "Apasă „Verifică accesul” pentru lista GPT-6 din proiect. Verificarea se face fără documente și fără generare."}
         </small>
       )}
     </div>
@@ -161,6 +234,7 @@ function Preview({ id, page }: { id: string; page: number }) {
 type PickerProps = {
   job: Job;
   plan: Decision;
+  choice: ModelChoice;
   settings: Settings;
   budget?: Snapshot | null;
   busy: boolean;
@@ -169,6 +243,7 @@ type PickerProps = {
 export function PagePicker({
   job,
   plan,
+  choice,
   settings,
   budget,
   busy,
@@ -189,7 +264,8 @@ export function PagePicker({
     settings.openai_configured &&
     pool &&
     pool.state !== "blocked" &&
-    plan.model === settings.openai_model &&
+    !!choice.model &&
+    !choice.checking &&
     pages.length > 0 &&
     pages.every((p) => available.includes(p));
   if (!available.length) return null;
@@ -247,9 +323,15 @@ export function PagePicker({
         </button>
       </div>
       {preview && pages.map((n) => <Preview key={n} id={job.id} page={n} />)}
+      <Access
+        settings={settings}
+        choice={choice}
+        busy={busy}
+        reset={() => approve(false)}
+      />
       <div className="aiInfo">
         <b>
-          {plan.model} · {plan.group === "advanced" ? "Avansat" : "Standard"}
+          {plan.group === "advanced" ? "Avansat" : "Standard"} · plafon local
         </b>
         <small>
           Pentru antete, scris de mână și instrucțiuni. Limită de răspuns ·{" "}
@@ -265,7 +347,6 @@ export function PagePicker({
           continuare politica de păstrare a datelor din proiectul tău.
         </small>
       </div>
-      {!settings.openai_configured && <p role="alert">{errors.MISSING_KEY}</p>}
       {!pool && <p role="alert">Buget indisponibil. Trimiterea este oprită.</p>}
       {pool?.state === "blocked" && <p role="alert">{errors.DAILY_LIMIT}</p>}
       {job.error_code && (

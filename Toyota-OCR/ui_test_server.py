@@ -19,10 +19,12 @@ def private_test(directory):
     from test_openai_orders import COUNT, completion, fixture_ledger
 
     def respond(req, timeout):
-        if req.full_url == API + '/models/' + MODEL.name and not req.data:
-            response = {'id': MODEL.name}
+        if req.full_url == API + '/models' and not req.data:
+            response = {'data': [{'id': key} for key in
+                                 (MODEL.name, 'gpt-6.2-sol', 'unrelated-test', 'gpt-6.3-astra')]}
         else:
             data = json.loads(req.data)
+            assert data['model'] in (MODEL.name, 'gpt-6.2-sol', 'gpt-6.3-astra')
             images = [part for part in data['input'][0]['content'] if part['type'] == 'input_image']
             assert 1 <= len(images) <= 3 and all(
                 part['image_url'].startswith('data:image/jpeg;base64,') for part in images)

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Toyota OCR",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "description": "Demo și OCR Windows rămân locale. Lansarea privată cere X-Toyota-Session. Numai mode=private cu approve_external=true și pagini explicite poate apela OpenAI."
   },
   "servers": [
@@ -251,6 +251,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }
@@ -377,7 +385,7 @@
         "operationId": "checkOpenAI",
         "responses": {
           "200": {
-            "description": "Model accesibil fără trimiterea unui PDF",
+            "description": "Modelele acceptate din proiect, fără document sau generare",
             "content": {
               "application/json": {
                 "schema": {
@@ -2843,6 +2851,21 @@
             "default": null,
             "title": "Openai Model"
           },
+          "openai_models": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Openai Models"
+          },
           "openai_max_pages": {
             "default": 0,
             "title": "Openai Max Pages",
@@ -2892,6 +2915,18 @@
       "Start": {
         "additionalProperties": false,
         "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Model"
+          },
           "pages": {
             "anyOf": [
               {
@@ -3225,12 +3260,27 @@
         "additionalProperties": false,
         "properties": {
           "model": {
-            "title": "Model",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
           }
         },
         "required": [
-          "model"
+          "model",
+          "models"
         ],
         "title": "OpenAIAccess",
         "type": "object"

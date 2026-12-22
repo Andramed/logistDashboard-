@@ -110,10 +110,11 @@ export function createToyotaApi(send: Fetcher = (url, options) => fetch(url, opt
         throw failure(422, "NOT_PDF", "Alege un document PDF.");
       return json<Job>("/imports?mode=private", { method: "POST", signal, body: pdf, headers: { "Content-Type": "application/pdf" } });
     },
-    recognizeOpenAI: (id: string, revision: number, pages: number[], signal?: AbortSignal) =>
-      write(importPath(id) + "/recognize", "POST", { revision, pages, approve_external: true }, signal),
+    recognizeOpenAI: (id: string, revision: number, pages: number[], model: string, signal?: AbortSignal) =>
+      write(importPath(id) + "/recognize", "POST", { revision, pages, model, approve_external: true }, signal),
     job: (id: string, signal?: AbortSignal) => json<Job>(importPath(id), { signal }),
-    plan: (id: string, signal?: AbortSignal) => json<Plan>(importPath(id) + "/plan", { signal }),
+    plan: (id: string, signal?: AbortSignal, model?: string) =>
+      json<Plan>(importPath(id) + "/plan" + (model ? "?model=" + encodeURIComponent(model) : ""), { signal }),
     async preview(id: string, page: number, signal?: AbortSignal) {
       const response = await request(importPath(id) + "/preview/" + page, { signal });
       if (response.headers.get("content-type")?.split(";")[0] !== "image/jpeg")

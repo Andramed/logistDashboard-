@@ -146,6 +146,7 @@ class Job(Model):
 class Settings(Model):
     openai_configured: bool = False
     openai_model: str | None = None
+    openai_models: list[str] | None = None
     openai_max_pages: int = 0
     local_ocr: bool = False
     mode: Literal['demo','openai_test','private']
@@ -155,9 +156,11 @@ class Settings(Model):
     may_incur_cost: bool
 
 class OpenAIAccess(Model):
-    model: str
+    model: str | None
+    models: list[str]
 
 class Start(Model):
+    model: str | None = None
     pages: list[int] | None = None
     revision: int
     approve_external: bool

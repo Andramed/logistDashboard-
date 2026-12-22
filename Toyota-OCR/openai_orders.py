@@ -12,11 +12,11 @@ from urllib.request import Request, build_opener
 from dotenv import dotenv_values
 
 from budget import Ledger
-from domain import (Extraction, Job, OpenAIBatch, Usage, check_evidence, draft_of,
+from domain import (Extraction, Job, OpenAIAccess, OpenAIBatch, Usage, check_evidence, draft_of,
                     issues_for, readings)
 from pdf_worker import OcrError, process_pdf
 from pilot import NoRedirect, decode
-from routing import MODELS, Plan, decision
+from routing import MODELS, PRIVATE_MODELS, Plan, decision
 from toyota_rules import operations
 
 ROOT = Path(__file__).resolve().parent
@@ -64,9 +64,9 @@ def available_pages(job):
     return [n for n in range(1, job.page_count + 1) if n not in used]
 
 
-def recognition_plan(job):
+def recognition_plan(job, model=MODEL):
     return Plan(basis='selected_pages', external_call=False, items=[
-        decision(TIER, available_pages(job), [], ['DISPATCH_HANDWRITING'])
+        decision(TIER, available_pages(job), [], ['DISPATCH_HANDWRITING'], model=model)
     ])
 
 
@@ -111,7 +111,9 @@ def total_usage(batches):
         return None
     inputs = sum(e.input_tokens for e in entries)
     outputs = sum(e.output_tokens for e in entries)
-    return Usage(model=entries[-1].model, group=MODEL.group, input_tokens=inputs,
+    models = {e.model for e in entries}
+    return Usage(model=entries[0].model if len(models) == 1 else None,
+                 group=MODEL.group, input_tokens=inputs,
                  output_tokens=outputs, total_tokens=inputs + outputs)
 
 
@@ -119,6 +121,7 @@ class OpenAIOrders:
     def __init__(self, config: Credentials, ledger: Ledger):
         self.config = config
         self.ledger = ledger
+        self.models: list[str] | None = None
         self.instructions = (ROOT / 'prompt.txt').read_text(encoding='utf-8') + (
             '\nThe document is supplied as one or more page images. Number ONLY the supplied '
             'images consecutively from 1 in input order, for every page reference. '
@@ -155,56 +158,76 @@ class OpenAIOrders:
         return value
 
     def check_access(self):
-        model = self._request('/models/' + MODEL.name)
-        if model.get('id') != MODEL.name:
+        # Doar o interogare de metadate. Nu expunem alte modele ale proiectului.
+        data = self._request('/models').get('data')
+        if not isinstance(data, list):
+            raise ServiceError('INVALID_MODEL_LIST')
+        listed = {item['id'] for item in data if isinstance(item, dict)
+                  and isinstance(item.get('id'), str)}
+        if MODEL.name in listed:
+            listed.discard('gpt-5.4')  # O singură opțiune 5.4, preferăm versiunea fixată.
+        allowed = [key for key in PRIVATE_MODELS if key in listed]
+        self.models = allowed
+        if not allowed:
             raise ServiceError('MODEL_UNAVAILABLE')
-        return MODEL.name
+        return OpenAIAccess(model=MODEL.name if MODEL.name in allowed else None, models=allowed)
 
-    def prepare(self, job, pages):
+    def resolve(self, name):
+        # Clienții T07 cereau numai versiunea fixată. GPT-6 necesită verificare explicită.
+        name = MODEL.name if name is None else name
+        allowed = self.models if self.models is not None else [MODEL.name]
+        if name not in allowed or name not in PRIVATE_MODELS:
+            raise ServiceError('MODEL_UNAVAILABLE')
+        return PRIVATE_MODELS[name]
+
+    def prepare(self, job, pages, model=None):
         if not self.config.configured:
             raise ServiceError('MISSING_KEY')
         if (not pages or len(pages) > MAX_PAGES or pages != sorted(set(pages))
                 or not set(pages) <= set(available_pages(job))):
             raise ServiceError('INVALID_PAGES')
+        chosen = self.resolve(model)
         try:
-            self.ledger.precheck(TIER)
+            self.ledger.precheck(chosen.name)
         except ValueError as exc:
             raise ServiceError(str(exc)) from None
         except (OSError, sqlite3.Error):
             raise ServiceError('LEDGER_UNAVAILABLE') from None
-        return OpenAIBatch(pages=pages, model=MODEL.name, prompt_version=self.prompt_version)
+        return OpenAIBatch(pages=pages, model=chosen.name, prompt_version=self.prompt_version)
 
-    def _body(self, images):
+    def _body(self, images, model):
         content = [{'type': 'input_text',
                     'text': 'Extract the Toyota transport orders from these page images.'}]
         for n, image in enumerate(images, start=1):
             content.append({'type': 'input_text', 'text': f'Page {n}'})
-            content.append({'type': 'input_image', 'detail': MODEL.detail,
+            content.append({'type': 'input_image', 'detail': model.detail,
                             'image_url': 'data:image/jpeg;base64,' + image})
         return {
-            'model': MODEL.name, 'instructions': self.instructions,
+            'model': model.name, 'instructions': self.instructions,
             'input': [{'role': 'user', 'content': content}],
             'text': {'format': {'type': 'json_schema', 'strict': True, 'name': 'toyota_orders_v3',
                                 'schema': Extraction.model_json_schema()}},
         }
 
     def recognize(self, pdf, batch):
+        # Păstrăm alegerea din lot, independent de selecțiile făcute în alte file.
+        model = self.resolve(batch.model)
         try:
             images = process_pdf(pdf, render=batch.pages)
             if len(images) != len(batch.pages):
                 raise ServiceError('RENDER_FAILED')
-            body = self._body(images)
-            self.ledger.precheck(TIER)
+            body = self._body(images, model)
+            self.ledger.precheck(model.name)
             count = self._request('/responses/input_tokens', body)
             if count.get('object') != 'response.input_tokens':
                 raise ServiceError('INVALID_INPUT_COUNT')
-            reservation = self.ledger.reserve(TIER, count.get('input_tokens'))
-            response = self._request('/responses', {**body, 'max_output_tokens': MODEL.max_output,
+            reservation = self.ledger.reserve(model.name, count.get('input_tokens'))
+            response = self._request('/responses', {**body, 'max_output_tokens': model.max_output,
                                                     'store': False})
             # Înregistrăm inclusiv un răspuns incomplet sau un refuz, înainte de validare.
             self.ledger.settle(reservation, response)
             usage = response['usage']
-            batch.usage = Usage(model=MODEL.name, group=MODEL.group, input_tokens=usage['input_tokens'],
+            batch.usage = Usage(model=model.name, group=model.group, input_tokens=usage['input_tokens'],
                                 output_tokens=usage['output_tokens'],
                                 total_tokens=usage['input_tokens'] + usage['output_tokens'])
             result, _ = decode(response)

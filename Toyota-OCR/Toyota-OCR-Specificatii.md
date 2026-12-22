@@ -83,7 +83,7 @@ Interfața React și TypeScript folosește ruta /toyota/import și contractul HT
 1. Afișează „Toyota / Import OCR”, indicatorul de mod și butonul „Alege PDF”. Un fișier poate conține mai multe ordere, iar un order poate continua pe alte pagini.
 2. Citește `GET /settings`. În modul Demo oferă `examples/Toyota-DEMO.pdf` ca fișier de test. Dacă utilizatorul alege alt PDF în acest mod, arată „În simulare se acceptă doar PDF-ul de test”. Nu îl trimite pentru recunoaștere.
 3. Acceptă selecție sau drag-and-drop. Afișează numele doar în sesiunea curentă, mărimea și numărul paginilor după verificarea serverului. Limita pilotului este 10 MiB și 100 de pagini, configurabilă din BE.
-4. Pentru Demo și OCR local afișează „Începe recunoașterea”. În modul OpenAI oferă „Verifică accesul”, alegerea paginilor, „Vezi imaginile”, modelul propus, avertismentul privind transferul, costul și partajarea, apoi acordul și „Trimite la OpenAI”. Schimbarea selecției anulează acordul. Nu trimite nimic la OpenAI la selectarea unui fișier.
+4. Pentru Demo și OCR local afișează „Începe recunoașterea”. În modul OpenAI oferă „Verifică accesul”, alegerea paginilor, „Vezi imaginile”, selectorul de model, avertismentul privind transferul, costul și partajarea, apoi acordul și „Trimite la OpenAI”. Schimbarea selecției anulează acordul. Nu trimite nimic la OpenAI la selectarea unui fișier.
 5. În timpul procesării dezactivează dublul clic. Interoghează importul după 1, 2 și apoi la fiecare 4 secunde. Afișează stare nedeterminată dacă serverul nu oferă progres real. La o eroare de rețea reia citirea aceluiași ID. Nu relansa recunoașterea pentru o simplă reîncărcare a paginii.
 
 ### Bugetul și modelul propus
@@ -156,20 +156,20 @@ Un `Reading` absent are raw, value și page nule. Pentru o citire ilizibilă, pa
 
 ### Instrucțiune de implementare
 
-Serviciul FastAPI folosește modelele din domain.py, persistența SQLite și o sarcină de fundal pentru recunoaștere. Păstrează OCR-ul local, proiectul OpenAI de test și proiectul privat în configurații distincte. mock_server.py este un dublu de test. Reutilizează regulile din toyota_rules.py și păstrează identificatorii ca șiruri. Contractul 0.6.0 adaugă verificarea accesului, previzualizarea și istoricul trimiterilor.
+Serviciul FastAPI folosește modelele din domain.py, persistența SQLite și o sarcină de fundal pentru recunoaștere. Păstrează OCR-ul local, proiectul OpenAI de test și proiectul privat în configurații distincte. mock_server.py este un dublu de test. Reutilizează regulile din toyota_rules.py și păstrează identificatorii ca șiruri. Contractul 0.7.0 include lista modelelor, alegerea per lot, previzualizarea și istoricul trimiterilor.
 
 **Ruta de bază** este `/api/v1/toyota`. În serviciul privat fiecare cerere API include X-Toyota-Session primit din linkul unic al lansatorului. Răspunsurile sunt JSON, exceptând sursa PDF și imaginea JPEG. Folosește contract/openapi.json pentru tipuri și răspunsuri complete.
 
 | Metodă și cale | Intrare | Ieșire și efect |
 |---|---|---|
 | GET /settings | Fără corp | 200 Settings. Mod, limite, indicator de procesare externă, model, existența configurării și posibil cost. Fără chei. |
-| POST /openai/check | Fără corp | 200 OpenAIAccess după verificarea explicită a modelului, fără document sau generare. |
+| POST /openai/check | Fără corp | 200 OpenAIAccess cu modelele acceptate din proiect, fără document sau generare. |
 | GET /budget | Fără corp | 200 Snapshot. Contoare locale per grupă, plafon, rezervări, zi UTC și moment de resetare. 503 când registrul este indisponibil. |
-| GET /imports/{id}/plan | ID | 200 Plan. Întoarce grupurile de pagini, indicii orderelor, modelul, grupa, motivele și plafonul răspunsului. Fără trafic OpenAI. |
+| GET /imports/{id}/plan | ID și, opțional, model în modul privat | 200 Plan. Întoarce grupurile de pagini, indicii orderelor, modelul, grupa, motivele și plafonul răspunsului. Fără trafic OpenAI. |
 | POST /imports | Corp application/pdf, mode=demo, local_review sau private | 201 Job în uploaded. Aceiași octeți în același mod redeschid importul existent cu 200. Nu pornește recunoașterea. |
 | GET /imports/{id}/source | ID | 200 application/pdf pentru previzualizare autorizată. |
 | GET /imports/{id}/preview/{page} | ID și pagină fizică, din 1 | 200 image/jpeg pregătit local, disponibil numai pentru un import privat. |
-| POST /imports/{id}/recognize | Start cu revision, approve_external și, în privat, pages | 202 Job în processing. Privat cere acord și 1–3 pagini disponibile, distincte, în ordinea PDF-ului. Acordul este pentru această solicitare. Nu schimbă setările contului OpenAI. |
+| POST /imports/{id}/recognize | Start cu revision, approve_external și, în privat, pages și model | 202 Job în processing. Privat cere acord și 1–3 pagini disponibile, distincte, în ordinea PDF-ului. Acordul este pentru această solicitare. Nu schimbă setările contului OpenAI. |
 | GET /imports/{id} | ID | 200 Job. În review include extraction, draft, issues și usage dacă există consum. În failed întoarce error_code. |
 | PUT /imports/{id}/draft | Update cu revision și întregul draft | 200 Job cu versiune incrementată și lista de probleme recalculată. Poți salva o ciornă incompletă. |
 | POST /imports/{id}/confirm | Confirm cu revision, checked_orders și accept_warnings | 200 Job în confirmed cu saved_ids pentru orderele incluse. Repetarea identică întoarce aceleași ID-uri. |
@@ -218,7 +218,7 @@ Câmpurile reprezintă sensul instrucțiunilor de tură. Confirmarea poziției s
 
 ### Alegerea modelului
 
-În T07, modul privat folosește direct GPT-5.4 pentru paginile selectate, inclusiv antetele și notele scrise de mână. Afișează grupa Avansat și plafonul de ieșire de 8.000 de tokeni. Nu comută automat între modele. Tabelul de mai jos se aplică planificării offline din routing.py pe baza unei extrageri structurate existente. Când există corecții, planificarea evaluează originalul OCR.
+Modul privat propune inițial GPT-5.4. După verificarea accesului permite și variante generale GPT-6 prezente atât în lista de modele a proiectului, cât și în PRIVATE_MODELS. Selectarea modelului anulează acordul anterior. Modelul este același la numărare, la generare și în registrul lotului. Afișează grupa Avansat și plafonul de ieșire de 8.000 de tokeni. Nu comută automat între modele. Tabelul de mai jos se aplică planificării offline din routing.py pe baza unei extrageri structurate existente. Când există corecții, planificarea evaluează originalul OCR.
 
 | Caz | Decizie | Plafon de ieșire |
 |---|---|---:|
@@ -236,7 +236,7 @@ Grupează orderele care împart pagini înainte de alegerea modelului. Ordinea d
 | Grupă a ofertei din cont | Cotă zilnică indicată | Plafon Toyota · 80% | Păstrat în rezervă |
 |---|---:|---:|---:|
 | standard · GPT-5.4 mini | 2.500.000 | 2.000.000 | 500.000 |
-| advanced · GPT-5.4 | 250.000 | 200.000 | 50.000 |
+| advanced · GPT-5.4 și variantele GPT-6 acceptate în privat | 250.000 | 200.000 | 50.000 |
 
 Grupele sunt independente. În fiecare grupă, cota este comună modelelor eligibile. Plafonul de 80%, pragul de avertizare la 80% din plafon, marja de intrare de 5%, limitele de ieșire și limita de 24.000 de tokeni pe cerere sunt alegeri ale pilotului. Procentul și plafonul pe cerere se modifică în `budget.json`. Profilul `off` oprește apelurile. Profilul `build` păstrează cotele indicate de operator. Disponibilitatea reală și eligibilitatea proiectului nu sunt verificate prin acest registru.
 
@@ -262,7 +262,7 @@ Oferta nu garantează cost zero. Cererea care trece de cotă poate fi facturată
 
 OpenAI cere drepturi corespunzătoare pentru datele partajate și recomandă excluderea conținutului sensibil, confidențial sau proprietar. Exemplarul analizat conține încă date de contact, nume și tarife. Nu îl folosi pentru proiectul cu partajare. O mască vizuală peste un PDF nu garantează eliminarea textului ascuns. `store: false` nu dezactivează partajarea selectată în cont și nu garantează retenție zero. Nu încărca chei în chat sau în frontend.
 
-**Acces la model** · „Verifică accesul” în modul privat consultă GET /v1/models/{model}. Nu verifică soldul, politica de partajare sau dreptul de a genera. OPENAI_PRIVATE_API_KEY și OPENAI_PRIVATE_PROJECT_ID au prioritate ca pereche separată de OPENAI_API_KEY și OPENAI_PROJECT_ID. Verificarea locală din pilot.py api-status se referă la configurarea obișnuită. Comanda openai-test este rezervată exemplului fictiv.
+**Acces la model** · „Verifică accesul” în modul privat consultă GET /v1/models. Nu verifică soldul, politica de partajare sau dreptul de a genera. OPENAI_PRIVATE_API_KEY și OPENAI_PRIVATE_PROJECT_ID au prioritate ca pereche separată de OPENAI_API_KEY și OPENAI_PROJECT_ID. Verificarea locală din pilot.py api-status se referă la configurarea obișnuită. Comanda openai-test este rezervată exemplului fictiv.
 
 **Documentație de referință**
 

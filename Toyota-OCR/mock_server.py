@@ -64,7 +64,7 @@ class Demo:
             return 200,j
         if obj.revision!=j.revision:
             return error(409,'STALE_REVISION','Reîncarcă versiunea curentă.')
-        if schema is Start and (obj.approve_external or obj.pages is not None):
+        if schema is Start and (obj.approve_external or obj.pages is not None or obj.model is not None):
             return error(422,'LOCAL_ONLY','Demo nu transmite documente.')
         if schema is Start and j.status=='uploaded':
             j.status='processing';j.revision+=1

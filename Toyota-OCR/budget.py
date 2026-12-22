@@ -6,7 +6,10 @@ from typing import Literal
 import sqlite3,os
 from pydantic import Field
 from domain import Model
-from routing import Group, MODELS
+from routing import Group, MODELS, PRIVATE_MODELS
+
+# Pilotul folosește nivelurile mini/full. În privat înregistrăm ID-ul aprobat.
+BUDGET_MODELS = {**MODELS, **PRIVATE_MODELS}
 
 LIMITS={'build':{'standard':2500000,'advanced':250000},'off':{'standard':0,'advanced':0}}
 
@@ -74,9 +77,9 @@ class Ledger:
         row=db.execute('SELECT amount FROM external WHERE day=? AND pool=?',(day,key)).fetchone()
         other=row[0] if row else 0
         left=max(0,cap-i-o-h-other)
-        minimum=min(m.max_output for m in MODELS.values() if m.group==key)+2
+        minimum=min(m.max_output for m in BUDGET_MODELS.values() if m.group==key)+2
         state='blocked' if min(self.policy.max_request_tokens,left)<minimum else ('warning' if left*5<=cap else 'ok')
-        return Pool(group=key,models=[m.name for m in MODELS.values() if m.group==key],
+        return Pool(group=key,models=list(dict.fromkeys(m.name for m in BUDGET_MODELS.values() if m.group==key)),
                     daily_quota=quota,local_cap=cap,input_tokens=i,output_tokens=o,reserved=h,
                     other_usage=other,available=left,state=state)
 
@@ -99,7 +102,7 @@ class Ledger:
                           DO UPDATE SET amount=max(amount,excluded.amount)""",(day,group,amount))
 
     def guard(self,db,tier,count):
-        model=MODELS[tier]
+        model=BUDGET_MODELS[tier]
         if not positive(count):
             raise ValueError('INVALID_INPUT_COUNT')
         now=self.clock().astimezone(timezone.utc)
@@ -122,7 +125,7 @@ class Ledger:
     def reserve(self,tier,count):
         with self.transaction() as db:
             day,total=self.guard(db,tier,count)
-            m=MODELS[tier]
+            m=BUDGET_MODELS[tier]
             return db.execute('INSERT INTO calls(day,pool,model,held) VALUES(?,?,?,?)',
                               (day,m.group,m.name,total)).lastrowid
 

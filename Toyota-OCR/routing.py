@@ -1,5 +1,5 @@
 """Planificare locală din OCR preliminar. Nu face apeluri AI și nu modifică orderele."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 from domain import Extraction, Model, readings
 from toyota_rules import trailer_role
@@ -19,6 +19,17 @@ MODELS={
     'full':ModelConfig('gpt-5.4-2026-03-05','advanced','high',8000)
 }
 
+# Modele generale documentate în SDK-ul OpenAI. Lista contului este filtrată
+# separat, la cerere. Plafonul local comun nu reprezintă tarife sau cote API.
+PRIVATE_MODELS = {
+    name: replace(MODELS['full'], name=name) for name in (
+        MODELS['full'].name, 'gpt-5.4',
+        'gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6-astra',
+        'gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6-sol',
+        'gpt-6.1-terra', 'gpt-6-luna',
+    )
+}
+
 class Decision(Model):
     pages: list[int]
     order_indices: list[int]
@@ -33,8 +44,8 @@ class Plan(Model):
     external_call: bool
     items: list[Decision]
 
-def decision(tier,pages,orders,reasons):
-    m=MODELS.get(tier)
+def decision(tier,pages,orders,reasons, *, model=None):
+    m=model or MODELS.get(tier)
     return Decision(tier=tier,pages=sorted(pages),order_indices=sorted(orders),
                     model=m.name if m else None,group=m.group if m else None,
                     max_output_tokens=m.max_output if m else 0,reasons=sorted(set(reasons)))

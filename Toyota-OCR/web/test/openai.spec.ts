@@ -117,7 +117,19 @@ test("OpenAI · verificare, previzualizare, consimțământ, corecție și înc�
   });
   await button(page, "Verifică accesul").click();
   await expect(page.getByText("Acces la model verificat")).toBeVisible();
+  const model = page.getByRole("combobox", { name: "Model OpenAI" });
+  await expect(model).toHaveValue("gpt-5.4-2026-03-05");
+  await expect(model.locator("option")).toHaveText([
+    "GPT-5.4",
+    "GPT-6.3 Astra",
+    "GPT-6.2 Sol",
+  ]);
+  await model.selectOption("gpt-6.2-sol");
   await upload(page, 5);
+  await expect(model).toHaveValue("gpt-6.2-sol");
+  await consent(page).check();
+  await model.selectOption("gpt-6.3-astra");
+  await expect(consent(page)).not.toBeChecked();
   await expect(button(page, "Pagina 1")).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -153,6 +165,7 @@ test("OpenAI · verificare, previzualizare, consimțământ, corecție și înc�
   expect(post.request().postDataJSON()).toEqual({
     revision: 1,
     pages: [3],
+    model: "gpt-6.3-astra",
     approve_external: true,
   });
   await page.reload();
@@ -182,6 +195,9 @@ test("OpenAI · verificare, previzualizare, consimțământ, corecție și înc�
   await button(page, "Import").click();
   await button(page, /Analizează alte pagini/).click();
   await expect(button(page, "Pagina 3")).toHaveCount(0);
+  await expect(model).toHaveValue("gpt-6.3-astra");
+  await expect(page.locator(".aiUsage")).toContainText("gpt-6.3-astra");
+  await model.selectOption("gpt-5.4-2026-03-05");
   await expect(consent(page)).not.toBeChecked();
   await consent(page).check();
   await send(page).click();
@@ -189,6 +205,7 @@ test("OpenAI · verificare, previzualizare, consimțământ, corecție și înc�
     page.getByText(/Pagini analizate de OpenAI · 2 din 5/),
   ).toBeVisible();
   await expect(page.locator("article")).toHaveCount(2);
+  await expect(page.locator(".aiUsage")).toContainText("gpt-5.4-2026-03-05");
   await review.click();
   await expect(fleet).toHaveValue("007");
   await readings.locator("summary").click();
@@ -268,8 +285,35 @@ test("OpenAI · lipsa cheii, acces refuzat și buget indisponibil", async ({
     "OpenAI nu a acceptat cheia",
   );
   await upload(page, 2);
-  await expect(page.getByRole("alert")).toContainText("Buget indisponibil");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Buget indisponibil" }),
+  ).toBeVisible();
   await expect(send(page)).toBeDisabled();
+});
+
+test("OpenAI · modele diferite în proiect, alegere explicită la pierderea accesului", async ({
+  page,
+}) => {
+  await start(page);
+  let models = ["gpt-5.4-2026-03-05"];
+  await page.route("**/openai/check", (r) =>
+    r.fulfill({ json: { models, model: models[0] } }),
+  );
+  const model = page.getByRole("combobox", { name: "Model OpenAI" });
+  await button(page, "Verifică accesul").click();
+  await expect(page.getByText(/nicio variantă GPT-6/)).toBeVisible();
+  await expect(model.locator("option")).toHaveCount(1);
+  models = ["gpt-6.2-sol"];
+  await button(page, "Verifică accesul").click();
+  await expect(model).toHaveValue("");
+  await model.selectOption("gpt-6.2-sol");
+  models = ["gpt-5.4-2026-03-05"];
+  await button(page, "Verifică accesul").click();
+  await expect(model).toHaveValue("");
+  await expect(model.locator("option")).toHaveText([
+    "Alege modelul",
+    "GPT-5.4",
+  ]);
 });
 
 test("OpenAI · verificare și confirmare locală explicită, fără o nouă analiză", async ({

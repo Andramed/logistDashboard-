@@ -19,7 +19,13 @@ import {
   FileCheck2,
   Sparkles,
 } from "lucide-react";
-import { Access, Consumption, describeError, PagePicker } from "./OpenAI";
+import {
+  Access,
+  Consumption,
+  describeError,
+  PagePicker,
+  useModel,
+} from "./OpenAI";
 import {
   api,
   analyzedPages,
@@ -158,6 +164,7 @@ function App() {
   const local = mode === "local_review";
   const ai = mode === "private";
   const [settings, setSettings] = useState<Settings>();
+  const choice = useModel(settings, setSettings);
   const [budget, setBudget] = useState<Snapshot | null>();
   const [source, setSource] = useState<Source>();
   const [job, setJob] = useState<Job>();
@@ -246,11 +253,29 @@ function App() {
       if (
         !modeAllowed(config, "private") ||
         !config.openai_configured ||
-        config.openai_model !== plan.items[0].model
+        !choice.model ||
+        !(config.openai_models ?? [config.openai_model]).includes(choice.model)
+      )
+        throw Error(blocked);
+      const selected = await api.plan(job.id, signal, choice.model);
+      const item = selected.items[0];
+      if (
+        selected.external_call ||
+        selected.basis !== "selected_pages" ||
+        item?.model !== choice.model ||
+        item.group !== plan.items[0].group ||
+        item.max_output_tokens !== plan.items[0].max_output_tokens ||
+        !pages.every((p) => item.pages.includes(p))
       )
         throw Error(blocked);
       await show(
-        await api.recognizeOpenAI(job.id, job.revision, pages, signal),
+        await api.recognizeOpenAI(
+          job.id,
+          job.revision,
+          pages,
+          choice.model,
+          signal,
+        ),
       );
     });
   }
@@ -468,6 +493,7 @@ function App() {
                     key={job.id + "-" + job.revision}
                     job={job}
                     plan={plan.items[0]}
+                    choice={choice}
                     settings={settings}
                     budget={budget}
                     busy={!!busy}
@@ -559,7 +585,9 @@ function App() {
                     ))}
                   </div>
                 )}
-                {ai && settings && <Access settings={settings} />}
+                {ai && settings && (
+                  <Access settings={settings} choice={choice} busy={!!busy} />
+                )}
                 <div className={"zone " + (drag ? "drag" : "")}>
                   <div className="paper">
                     <FileText />
@@ -673,6 +701,7 @@ if (session) {
   history.replaceState(null, "", location.pathname);
   sessionStorage.setItem("toyota.session", session);
   sessionStorage.removeItem(key);
+  sessionStorage.removeItem("toyota.openaiModel");
 }
 if (location.pathname === "/") history.replaceState(null, "", "/toyota/import");
 createRoot(document.getElementById("root")!).render(<App />);

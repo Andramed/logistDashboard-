@@ -203,10 +203,11 @@ class Store:
                 if not command.approve_external:
                     raise ImportErrorResponse(422, "APPROVAL_REQUIRED", "Aprobă separat trimiterea paginilor și costul posibil.")
                 try:
-                    batch = self.provider.prepare(job, command.pages)
+                    batch = self.provider.prepare(job, command.pages, command.model)
                 except ServiceError as error:
                     messages = {
                         'MISSING_KEY': 'Configurează cheia OpenAI pe server și repornește aplicația.',
+                        'MODEL_UNAVAILABLE': 'Verifică accesul și alege un model disponibil în proiect.',
                         'INVALID_PAGES': 'Selectează pagini distincte, disponibile, în ordinea PDF-ului.',
                         'DAILY_LIMIT': 'Bugetul zilnic este epuizat sau dezactivat.',
                         'REQUEST_LIMIT': 'Plafonul pe cerere este prea mic pentru acest model.',
@@ -219,7 +220,7 @@ class Store:
                 job.status = "processing"
             elif isinstance(command, Start) and (job.status == "uploaded" or
                     (job.status == "failed" and job.mode == "local_review")):
-                if command.approve_external or command.pages is not None:
+                if command.approve_external or command.pages is not None or command.model is not None:
                     raise ImportErrorResponse(422, "LOCAL_ONLY", "Procesarea externă nu este disponibilă.")
                 job.error_code = None
                 job.status = "processing"

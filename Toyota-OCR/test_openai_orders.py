@@ -74,8 +74,8 @@ class PrivateTest(unittest.TestCase):
             x if isinstance(x, Exception) else BytesIO(json.dumps(x).encode()) for x in values
         ]
 
-    def begin(self, job, pages, approve=True):
-        return self.store.apply(job.id, Start(revision=job.revision, pages=pages, approve_external=approve))
+    def begin(self, job, pages, approve=True, model=None):
+        return self.store.apply(job.id, Start(revision=job.revision, pages=pages, approve_external=approve, model=model))
 
     def finish(self, job, pages):
         active = self.begin(job, pages)
@@ -104,10 +104,12 @@ class PrivateTest(unittest.TestCase):
         self.open.assert_not_called()
 
     def test_access_check_model_only_and_sanitized_errors(self):
-        self.replies({'id': MODEL.name}, {'id': 'other-model'}, IncompleteRead(b'not-for-user'))
-        self.assertEqual(self.provider.check_access(), MODEL.name)
+        self.replies({'data': [{'id': MODEL.name}]}, {'data': [{'id': 'other-model'}]},
+                     IncompleteRead(b'not-for-user'))
+        result = self.provider.check_access()
+        self.assertEqual((result.model, result.models), (MODEL.name, [MODEL.name]))
         req = self.open.call_args.args[0]
-        self.assertEqual(req.full_url, API + '/models/' + MODEL.name)
+        self.assertEqual(req.full_url, API + '/models')
         self.assertEqual(req.get_method(), 'GET')
         self.assertIsNone(req.data)
         self.assertEqual(req.get_header('Authorization'), 'Bearer unit-only')
@@ -122,6 +124,63 @@ class PrivateTest(unittest.TestCase):
             with self.assertRaisesRegex(ServiceError, '^OPENAI_HTTP_' + str(status) + '$'):
                 self.provider.check_access()
         self.assertEqual(self.ledger.report().pools[1].reserved, 0)
+
+    def test_project_list_filters_duplicates_and_never_changes_the_default_silently(self):
+        allowed = ['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6-astra', 'gpt-6.2-sol',
+                   'gpt-6.1-sol', 'gpt-6-sol', 'gpt-6.1-terra', 'gpt-6-luna']
+        names = [*allowed, 'gpt-6.3-astra', 'gpt-6', 'custom-model', 'gpt-6.2-sol-law',
+                 'gpt-6.3-astra-healthcare', 'gpt-5.4-mini', 'gpt-6-astra/bad']
+        self.replies({'data': [None, {}, {'id': []}, *({'id': n} for n in reversed(names))]},
+                     {'data': [{'id': 'gpt-5.4'}]},
+                     {'data': [{'id': 'gpt-5.4'}, {'id': MODEL.name}]}, {'data': {}})
+        result = self.provider.check_access()
+        self.assertEqual(result.models, allowed)
+        self.assertIsNone(result.model)
+        with self.assertRaisesRegex(ServiceError, 'MODEL_UNAVAILABLE'):
+            self.provider.resolve(None)
+        self.assertEqual(self.provider.check_access().models, ['gpt-5.4'])
+        self.assertEqual(self.provider.check_access().models, [MODEL.name])
+        with self.assertRaisesRegex(ServiceError, 'INVALID_MODEL_LIST'):
+            self.provider.check_access()
+        self.assertTrue(all(c.args[0].data is None for c in self.open.call_args_list))
+
+    def test_private_model_bound_to_each_approved_batch_and_shared_ledger(self):
+        job = self.store.upload(self.pdf, 'private')[1]
+        chosen = 'gpt-6.3-astra'
+        for name in (chosen, 'gpt-6', 'unknown', '', MODEL.name + '/other'):
+            self.rejected('MODEL_UNAVAILABLE', self.begin, job, [1], True, name)
+        demo = self.store.upload(SAMPLE.read_bytes(), 'demo')[1]
+        self.rejected('LOCAL_ONLY', self.begin, demo, None, False, chosen)
+        self.open.assert_not_called()
+        self.replies({'data': [{'id': chosen}, {'id': MODEL.name}]}, COUNT, completion(),
+                     COUNT, completion(), HTTPError('unused', 403, 'test', {}, BytesIO()))
+        self.provider.check_access()
+        self.rejected('MODEL_UNAVAILABLE', self.begin, job, [1], True, 'gpt-6-luna')
+        self.rejected('APPROVAL_REQUIRED', self.begin, job, [1], False, chosen)
+        with self.assertRaises(ValidationError):
+            self.begin(job, [1], True, [chosen])
+        plan = recognition_plan(job, self.provider.resolve(chosen))
+        self.assertEqual((plan.items[0].model, plan.items[0].group), (chosen, 'advanced'))
+        active = self.begin(job, [1], True, chosen)
+        self.assertEqual(active.openai_batches[-1].model, chosen)
+        self.store.finish(job.id, active.revision)
+        first = self.store.get(job.id)
+        self.assertEqual(first.usage.model, chosen)
+        both = self.finish(first, [2])
+        self.assertIsNone(both.usage.model)
+        self.assertEqual(both.usage.total_tokens, 3600)
+        self.assertEqual([b.usage.model for b in both.openai_batches], [chosen, MODEL.name])
+        with self.ledger.transaction() as db:
+            self.assertEqual(db.execute('SELECT model, pool FROM calls ORDER BY id').fetchall(),
+                             [(chosen, 'advanced'), (MODEL.name, 'advanced')])
+        active = self.begin(both, [3], True, chosen)
+        self.store.finish(job.id, active.revision)
+        failed = self.store.get(job.id)
+        self.assertEqual(failed.error_code, 'OPENAI_HTTP_403')
+        self.assertEqual(failed.openai_batches[-1].model, chosen)
+        self.assertEqual(failed.draft, both.draft)
+        posted = [json.loads(c.args[0].data)['model'] for c in self.open.call_args_list[1:]]
+        self.assertEqual(posted, [chosen, chosen, MODEL.name, MODEL.name, chosen])
 
     def test_upload_local_until_approved_no_mode_switch(self):
         offline = Store(self.db)

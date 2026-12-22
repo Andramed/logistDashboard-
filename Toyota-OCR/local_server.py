@@ -15,7 +15,7 @@ import uvicorn
 
 from budget import Ledger
 from budget_panel import panel
-from domain import Confirm, OpenAIAccess, Start, Update
+from domain import Confirm, Start, Update
 from openai_orders import MAX_PAGES, MODEL, OpenAIOrders, ServiceError, recognition_plan
 from local_store import ImportErrorResponse, Store
 from pilot import SETTINGS, sample_result
@@ -99,7 +99,7 @@ def create_app(directory, *, config=None, session_token=None, web_dist=None):
         if provider:
             flags.update(mode="private", external_processing=True, may_incur_cost=True,
                          openai_configured=provider.config.configured, openai_model=MODEL.name,
-                         openai_max_pages=MAX_PAGES)
+                         openai_models=provider.models, openai_max_pages=MAX_PAGES)
         return SETTINGS.model_copy(update=flags)
 
     @app.post(BASE + "/openai/check")
@@ -107,7 +107,7 @@ def create_app(directory, *, config=None, session_token=None, web_dist=None):
         if not provider:
             raise ImportErrorResponse(403, "PRIVATE_ONLY", "Pornește PORNESTE-OPENAI.bat.")
         try:
-            return OpenAIAccess(model=provider.check_access())
+            return provider.check_access()
         except ServiceError as exc:
             raise ImportErrorResponse(503, str(exc), "Accesul la model nu a putut fi verificat.")
 
@@ -143,10 +143,15 @@ def create_app(directory, *, config=None, session_token=None, web_dist=None):
         return store.get(job_id)
 
     @app.get(BASE + "/imports/{job_id}/plan")
-    def get_plan(job_id: str):
+    def get_plan(job_id: str, model: str | None = None):
         job = store.get(job_id)
         if job.mode == "private":
-            return recognition_plan(job)
+            try:
+                return recognition_plan(job, provider.resolve(model) if model is not None else MODEL)
+            except ServiceError as exc:
+                raise ImportErrorResponse(422, str(exc), 'Verifică accesul la modelul ales.')
+        if model is not None:
+            raise ImportErrorResponse(422, 'LOCAL_ONLY', 'Modelul este disponibil doar în modul OpenAI.')
         if job.mode == "local_review":
             return Plan(basis="original_ocr", external_call=False, items=[
                 decision("local", range(1, job.page_count + 1), [], ["WINDOWS_OCR"])])

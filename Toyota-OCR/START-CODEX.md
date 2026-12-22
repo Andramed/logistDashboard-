@@ -1,6 +1,6 @@
 # Ordere Toyota · stadiul proiectului
 
-**T07 este implementat pentru testarea pe calculatorul dispecerului.** Următorul pas este verificarea accesului în proiectul API privat și compararea primei recunoașteri cu un order autorizat. Vezi [ghidul pentru Windows](../README.md).
+**T07 include alegerea modelului în proiectul API privat.** Următorul pas este compararea propunerilor cu un order autorizat. Vezi [ghidul pentru Windows](../README.md).
 
 ## Ce deschizi
 
@@ -12,17 +12,17 @@
 
 | Etapă | Rezultat |
 |---|---|
-| T00–T01 | Modele Python, reguli Toyota, contract HTTP 0.6 și client TypeScript. |
+| T00–T01 | Modele Python, reguli Toyota, contract HTTP 0.7 și client TypeScript. |
 | T02 | Import PDF și plan de recunoaștere. |
 | T03 | Comparație cu originalul, ciornă, verificarea fiecărui order, control de revizie. |
 | T04 | Rezumat și confirmare explicită. Repetarea aceleiași confirmări întoarce aceleași ID-uri. |
 | T05 | Stocare SQLite locală a PDF-urilor, propunerilor, corecțiilor și orderelor incluse. |
 | T06 | OCR Windows în aplicație, pagini neatribuite și adăugare manuală. |
-| T07 | Citire vizuală prin OpenAI, selecție și previzualizare locală, buget și acord per trimitere, urmărirea consumului. Testele automate înlocuiesc conexiunea externă. |
+| T07 | Citire vizuală prin OpenAI, alegere între GPT-5.4 și variantele GPT-6 afișate, selecție și previzualizare locală, buget și acord per trimitere, urmărirea consumului. Testele automate înlocuiesc conexiunea externă. |
 
 ## Cum verifici T07
 
-1. Folosește **Verifică accesul** în aplicație. Confirmarea modelului nu verifică factura, drepturile de generare sau politica de partajare. Nu pune chei în chat sau în interfața web.
+1. Folosește **Verifică accesul** în aplicație și alege din **Model OpenAI**. Lista include variantele generale GPT-6 recunoscute de aplicație și raportate de proiect. Confirmarea modelului nu verifică factura, drepturile de generare sau politica de partajare. Nu pune chei în chat sau în interfața web.
 2. Alege un PDF autorizat. Începe cu o pagină care conține un order complet. Verifică imaginea, aprobă costul posibil și apasă **Trimite la OpenAI · 1 pagină**. Verifică modelul și consumul raportat.
 3. Compară fiecare câmp cu originalul înainte de a edita ciorna. Urmărește mai ales scrisul din colțuri, minutele scrise mic, zerourile inițiale și GEF 1 / GEF 2. „Check” fără oră rămâne fără oră. O oră anulată nu declanșează acțiuni.
 4. Dacă greșește, notează local tipul greșelii și numărul rubricilor evaluate. Pentru dezvoltare, descrie un exemplu fictiv cu aceeași structură. Păstrează separat alte ordere pentru a verifica dacă ajustările funcționează pe documente noi.

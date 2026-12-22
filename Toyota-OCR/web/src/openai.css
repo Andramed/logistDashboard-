@@ -7,6 +7,35 @@
   overflow-wrap: anywhere;
   margin: 0 0 19px;
 }
+.modelPicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 13px;
+  align-items: center;
+  margin: 14px 0 8px;
+}
+.modelPicker label {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #ced9e8;
+  font-size: 13px;
+}
+.modelPicker select {
+  flex: 1 1 170px;
+  min-width: 0;
+  padding: 10px;
+  font: inherit;
+  font-weight: 600;
+  background: #0d1825;
+  color: #eef3fb;
+  border: 1px solid #435772;
+  border-radius: 9px;
+}
+.modelPicker code {
+  color: var(--muted);
+  font-size: 12px;
+}
 .aiInfo small,
 .aiUsage small,
 .aiPlan p {

@@ -89,8 +89,10 @@ def spec():
     ok={200:('Import','Job')}
     op('get','/budget','getTokenBudget',{200:('Bugetul local al zilei UTC','Snapshot')})
     op('get','/imports/{id}/plan','getRoutingPlan',{200:('Plan local de recunoaștere','Plan')})
+    paths['/api/v1/toyota/imports/{id}/plan']['get']['parameters'].append(
+        {'name':'model','in':'query','required':False,'schema':{'type':'string'}})
     op('get','/settings','getSettings',{200:('Setări publice','Settings')})
-    op('post','/openai/check','checkOpenAI',{200:('Model accesibil fără trimiterea unui PDF','OpenAIAccess')})
+    op('post','/openai/check','checkOpenAI',{200:('Modelele acceptate din proiect, fără document sau generare','OpenAIAccess')})
     op('post','/imports','uploadPdf',{200:('Import existent','Job'),201:('Import creat','Job')},'pdf')
     paths['/api/v1/toyota/imports']['post']['parameters'] = [
         {'name':'mode','in':'query','required':False,
@@ -101,7 +103,7 @@ def spec():
     op('post','/imports/{id}/recognize','startRecognition',{202:('Prelucrare','Job')},'Start')
     op('put','/imports/{id}/draft','saveDraft',ok,'Update')
     op('post','/imports/{id}/confirm','confirmImport',ok,'Confirm')
-    return {'openapi':'3.1.0','info':{'title':'Toyota OCR','version':'0.6.0','description':'Demo și OCR Windows rămân locale. Lansarea privată cere X-Toyota-Session. Numai mode=private cu approve_external=true și pagini explicite poate apela OpenAI.'},
+    return {'openapi':'3.1.0','info':{'title':'Toyota OCR','version':'0.7.0','description':'Demo și OCR Windows rămân locale. Lansarea privată cere X-Toyota-Session. Numai mode=private cu approve_external=true și pagini explicite poate apela OpenAI.'},
             'servers':[{'url':'http://127.0.0.1:8765'}],'paths':paths,'components':{'schemas':defs}}
 
 if __name__=='__main__':

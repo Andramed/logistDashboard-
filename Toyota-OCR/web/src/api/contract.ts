@@ -184,6 +184,7 @@ export interface Job {
 export interface Settings {
   openai_configured?: boolean;
   openai_model?: string | null;
+  openai_models?: Array<string> | null;
   openai_max_pages?: number;
   local_ocr?: boolean;
   mode: "demo" | "openai_test" | "private";
@@ -194,6 +195,7 @@ export interface Settings {
 }
 
 export interface Start {
+  model?: string | null;
   pages?: Array<number> | null;
   revision: number;
   approve_external: boolean;
@@ -256,5 +258,6 @@ export interface Plan {
 }
 
 export interface OpenAIAccess {
-  model: string;
+  model: string | null;
+  models: Array<string>;
 }
