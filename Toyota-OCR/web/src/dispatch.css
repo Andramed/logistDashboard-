@@ -1,0 +1,103 @@
+.dispatch {
+  margin: 12px 0;
+  color: #edf5ff;
+  border: 1px solid #2e525d;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  background: #112530;
+  line-height: 1.5;
+}
+.dispatchStage {
+  padding: 13px 15px;
+}
+.dispatchStage + .dispatchStage,
+.dispatch .dispatchRemarks {
+  border-top: 1px solid #2e525d;
+}
+.dispatchHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+.dispatchHead strong {
+  font-size: 17px;
+  color: var(--mint);
+}
+.dispatchHead b {
+  font-size: 15px;
+}
+.dispatchHead span {
+  margin-left: auto;
+  font-size: 12px;
+  color: #b9d7df;
+}
+.dispatchBody {
+  margin: 10px 0 6px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 8px 12px;
+}
+.dispatch small {
+  display: block;
+  font-size: 12px;
+  color: #a7bdce;
+  margin: 0;
+}
+.dispatch .checkTime {
+  color: #ffcd7a;
+}
+.dispatch .knownTime {
+  font-variant-numeric: tabular-nums;
+}
+.dispatchSource {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.dispatchSource button {
+  font-size: 12px;
+  padding: 6px 9px;
+  margin-left: auto;
+}
+.dispatch .dispatchNote {
+  color: #ccdae9;
+  white-space: pre-wrap;
+}
+.dispatch .dispatchRemarks {
+  border-bottom: 0;
+  padding: 8px 15px;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.dispatch .dispatchRemarks summary {
+  color: #bbd0e2;
+  cursor: pointer;
+  margin: 0;
+}
+.dispatch .dispatchRemarks summary,
+.review .pageTools > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.dispatchRemarks summary::after,
+.pageTools > summary::after {
+  content: "";
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  margin: 0 4px 3px 0;
+}
+.dispatchRemarks[open] summary::after,
+.pageTools[open] > summary::after {
+  transform: rotate(225deg);
+  margin-bottom: -3px;
+}
+.dispatchRemarks div {
+  margin: 5px 0;
+}

@@ -1,24 +1,24 @@
 // Generat cu python generate_types.py din contract/openapi.json.
 
 export interface Action {
-  origin: "corner" | "body" | "unknown";
+  origin: "corner" | "upper_left" | "body" | "unknown";
   note: Reading;
   kind: "parking" | "dostavka" | "zagruzka" | "check" | "loading" | "delivery" | "start" | "trailer_swap" | "unload_reload" | "other" | "unknown";
   date: Reading;
   time: Reading;
   time_to: Reading;
-  time_role: "appointment" | "eta" | "actual" | "check" | "start" | "deadline" | "unknown";
+  time_role: "appointment" | "arrival" | "eta" | "actual" | "check" | "start" | "deadline" | "unknown";
   stop_index: number | null;
 }
 
 export interface ActionDraft {
-  origin: "corner" | "body" | "unknown";
+  origin: "corner" | "upper_left" | "body" | "unknown";
   note: string | null;
   kind: "parking" | "dostavka" | "zagruzka" | "check" | "loading" | "delivery" | "start" | "trailer_swap" | "unload_reload" | "other" | "unknown";
   date: string | null;
   time: string | null;
   time_to: string | null;
-  time_role: "appointment" | "eta" | "actual" | "check" | "start" | "deadline" | "unknown";
+  time_role: "appointment" | "arrival" | "eta" | "actual" | "check" | "start" | "deadline" | "unknown";
   stop_index: number | null;
 }
 
@@ -81,6 +81,7 @@ export interface Operation {
   priority_source: "corner" | "review";
   suppressed_action_indices: Array<number>;
   stop_times_suppressed: boolean;
+  dkv_dispatch?: boolean;
   stages: Array<Stage>;
 }
 
@@ -127,10 +128,11 @@ export interface Stage {
   date: string | null;
   time: string | null;
   time_to: string | null;
-  time_role: "appointment" | "eta" | "actual" | "check" | "start" | "deadline" | "unknown";
+  time_role: "appointment" | "arrival" | "eta" | "actual" | "check" | "start" | "deadline" | "unknown";
   load_state: "loaded" | "empty" | "unknown";
   destination: string | null;
-  destination_type: string | null;
+  destination_type: "loading_point" | "delivery_point" | null;
+  source_stop_index?: number | null;
   needs_stage_check: boolean;
 }
 
@@ -143,6 +145,7 @@ export interface Stop {
 }
 
 export interface StopDraft {
+  arrival_role?: "arrival" | "eta" | "deadline" | null;
   kind: "start" | "unload_reload" | "delivery" | "loading" | "unloading" | "driver_change" | "parking" | "trailer_drop" | "trailer_pickup" | "trailer_swap" | "other" | "unknown";
   site: string | null;
   date: string | null;

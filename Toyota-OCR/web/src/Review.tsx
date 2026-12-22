@@ -10,10 +10,12 @@ import {
   ToyotaError,
 } from "./api/toyota";
 import { Scan } from "./Scan";
+import { Dispatch } from "./Dispatch";
 import { Editor } from "./Editor";
 import { InitialReadings } from "./InitialReadings";
 import {
   evidence,
+  isCorner,
   merge,
   uncertain,
   differences,
@@ -97,10 +99,8 @@ export default function Review({
     (d, i) =>
       (opAt(i)?.priority_source === "corner" ||
         (structure &&
-          origins[i].some((k) =>
-            source[k]?.actions.some((a) => a.origin === "corner"),
-          ))) &&
-      !d.actions.some((a) => a.origin === "corner"),
+          origins[i].some((k) => source[k]?.actions.some(isCorner)))) &&
+      !d.actions.some(isCorner),
   );
   useEffect(() => () => signal.current.abort(), []);
   useEffect(() => {
@@ -378,6 +378,85 @@ export default function Review({
                 ? "Formular necunoscut"
                 : p.template,
         }));
+  const current = opAt(index);
+  const original = o && evidence(source, origins[index]);
+  function showPage(n: number) {
+    go(n);
+    show("Original");
+  }
+  const previous = job.draft!.orders[index];
+  const changedTask =
+    dirty &&
+    o &&
+    previous &&
+    (o.route !== previous.route ||
+      JSON.stringify(o.actions) !== JSON.stringify(previous.actions) ||
+      JSON.stringify(o.stops) !== JSON.stringify(previous.stops));
+  const pageIndex = pages && (
+    <fieldset
+      className="pageIndex"
+      disabled={busy}
+      data-field="unassigned_pages"
+    >
+      <b>Pagini neatribuite · {draft.unassigned_pages.length}</b>
+      {!!draft.unassigned_pages.length && (
+        <div className="tools unassigned">
+          {draft.unassigned_pages.map((n) => (
+            <button
+              key={n}
+              aria-label={"Pagina neatribuită " + n}
+              aria-pressed={page === n}
+              onClick={() => go(n)}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
+      <select
+        aria-label="Pagina sursă"
+        value={page}
+        onChange={(e) => go(Number(e.target.value))}
+      >
+        {pages.map((p) => (
+          <option key={p.page} value={p.page}>
+            Pag. {p.page} · {p.label}{" "}
+            {draft.unassigned_pages.includes(p.page) ? "· neatribuită" : ""}
+          </option>
+        ))}
+      </select>
+      <div className="tools">
+        {o && (
+          <button
+            disabled={o.pages.length === 1 && o.pages.includes(page)}
+            onClick={togglePage}
+          >
+            {o.pages.includes(page)
+              ? "Scoate din order"
+              : "Adaugă la orderul " + (index + 1)}
+          </button>
+        )}
+        <button onClick={() => reorganize("Adaugă")}>
+          Order nou pe pag. {page}
+        </button>
+        <button className="mobile" onClick={() => show("Original")}>
+          Vezi pagina
+        </button>
+      </div>
+      {job.ocr_pages && (
+        <details key={page}>
+          <summary>
+            Text citit · pag. {page} ·{" "}
+            {job.ocr_pages[page - 1]?.languages.join(" + ").toUpperCase()}
+          </summary>
+          <pre>
+            {job.ocr_pages[page - 1]?.text ||
+              "Fără text recunoscut. Verifică originalul."}
+          </pre>
+        </details>
+      )}
+    </fieldset>
+  );
   if (!o && !pages?.length)
     return (
       <main>
@@ -432,7 +511,9 @@ export default function Review({
                 </option>
                 {visible.map((i) => (
                   <option key={i} value={i}>
-                    {i + 1} · {orders[i].truck || "Nespecificat"}
+                    {i + 1} ·{" "}
+                    {opAt(i)?.dkv_dispatch && opAt(i)?.line_number + " · "}
+                    {orders[i].truck || "Nespecificat"}
                   </option>
                 ))}
               </select>
@@ -470,74 +551,25 @@ export default function Review({
               last.current = e.target;
           }}
         >
-          {pages && (
-            <fieldset
-              className="pageIndex"
-              disabled={busy}
-              data-field="unassigned_pages"
-            >
-              <b>Pagini neatribuite · {draft.unassigned_pages.length}</b>
-              {!!draft.unassigned_pages.length && (
-                <div className="tools unassigned">
-                  {draft.unassigned_pages.map((n) => (
-                    <button
-                      key={n}
-                      aria-label={"Pagina neatribuită " + n}
-                      aria-pressed={page === n}
-                      onClick={() => go(n)}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <select
-                aria-label="Pagina sursă"
-                value={page}
-                onChange={(e) => go(Number(e.target.value))}
-              >
-                {pages.map((p) => (
-                  <option key={p.page} value={p.page}>
-                    Pag. {p.page} · {p.label}{" "}
-                    {draft.unassigned_pages.includes(p.page)
-                      ? "· neatribuită"
-                      : ""}
-                  </option>
-                ))}
-              </select>
-              <div className="tools">
-                {o && (
-                  <button
-                    disabled={o.pages.length === 1 && o.pages.includes(page)}
-                    onClick={togglePage}
-                  >
-                    {o.pages.includes(page)
-                      ? "Scoate din order"
-                      : "Adaugă la orderul " + (index + 1)}
-                  </button>
-                )}
-                <button onClick={() => reorganize("Adaugă")}>
-                  Order nou pe pag. {page}
-                </button>
-                <button className="mobile" onClick={() => show("Original")}>
-                  Vezi pagina
-                </button>
-              </div>
-              {job.ocr_pages && (
-                <details key={page}>
-                  <summary>
-                    Text citit · pag. {page} ·{" "}
-                    {job.ocr_pages[page - 1]?.languages
-                      .join(" + ")
-                      .toUpperCase()}
-                  </summary>
-                  <pre>
-                    {job.ocr_pages[page - 1]?.text ||
-                      "Fără text recunoscut. Verifică originalul."}
-                  </pre>
-                </details>
-              )}
-            </fieldset>
+          {o && current?.dkv_dispatch && (
+            <Dispatch
+              order={o}
+              operation={current}
+              edited={changedTask}
+              original={original}
+              showPage={showPage}
+            />
+          )}
+          {job.mode === "private" && o ? (
+            <details className="pageTools">
+              <summary>
+                Organizează paginile · {draft.unassigned_pages.length}{" "}
+                neatribuite
+              </summary>
+              {pageIndex}
+            </details>
+          ) : (
+            pageIndex
           )}
           {!o ? (
             <p>
@@ -560,10 +592,7 @@ export default function Review({
                     orders={origins[index]
                       .map((k) => source[k])
                       .filter(Boolean)}
-                    go={(n) => {
-                      go(n);
-                      show("Original");
-                    }}
+                    go={showPage}
                   />
                 )}
                 {job.mode !== "private" && origins[index].length > 1 && (
@@ -583,7 +612,7 @@ export default function Review({
                   }
                   order={o}
                   op={opAt(index)}
-                  original={evidence(source, origins[index])}
+                  original={original}
                   change={change}
                   go={go}
                 />

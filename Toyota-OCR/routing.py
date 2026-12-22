@@ -2,7 +2,7 @@
 from dataclasses import dataclass, replace
 from typing import Literal
 from domain import Extraction, Model, readings
-from toyota_rules import trailer_role
+from toyota_rules import CORNERS, trailer_role
 
 Group = Literal['standard','advanced']
 Tier = Literal['local','mini','full','review']
@@ -52,7 +52,7 @@ def decision(tier,pages,orders,reasons, *, model=None):
 
 def assess(o):
     # Nu promova un order pentru lipsa anului, Check fără oră sau o oprire anulată.
-    corners=[a for a in o.actions if a.origin=='corner']
+    corners=[a for a in o.actions if a.origin in CORNERS]
     fields=[o.truck,o.trailer,o.route,o.order_ref]+[h.reading for h in o.header_codes]
     for a in corners:
         fields.extend((a.note,a.time,a.time_to))

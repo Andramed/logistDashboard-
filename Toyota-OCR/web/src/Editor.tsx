@@ -14,14 +14,35 @@ type Props = {
   change: (edit: (o: OrderDraft) => void) => void;
   go: (page: number) => void;
 };
-const zones = { corner: "Colț", body: "Mai jos", unknown: "Necunoscut" };
+const zones = {
+  upper_left: "Sus în stânga",
+  corner: "Colț",
+  body: "Mai jos",
+  unknown: "Necunoscut",
+};
 const stopKinds = {
-  ...tasks,
+  loading: tasks.loading,
+  delivery: tasks.delivery,
+  start: tasks.start,
+  parking: tasks.parking,
+  trailer_swap: tasks.trailer_swap,
+  unload_reload: tasks.unload_reload,
+  other: tasks.other,
+  unknown: tasks.unknown,
   unloading: "Descărcare",
   driver_change: "Schimb șofer",
   trailer_drop: "Predare remorcă",
   trailer_pickup: "Preluare remorcă",
 };
+// O oră tipărită sau incertă poate fi comparată cu originalul, dar nu
+// trebuie oferită ca valoare de restabilit pentru sosirea DKV.
+function originalInk(reading?: Reading) {
+  return reading?.quality === "clear" &&
+    ["handwritten", "mixed"].includes(reading.source) &&
+    !reading.raw?.includes("?")
+    ? reading.value
+    : null;
+}
 const blankAction: ActionDraft = {
   origin: "corner",
   note: null,
@@ -111,16 +132,112 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
   const [company, sep, number] = truck(o.truck);
   const [oldCompany, , oldNumber] = truck(r?.truck.value ?? null);
   const suppressed = op?.suppressed_action_indices ?? [];
+  const first = op?.stages.find(
+    (stage) => stage.source_stop_index != null,
+  )?.source_stop_index;
+  const inactiveStop = (i: number) =>
+    !!op?.stop_times_suppressed || (first != null && first !== i);
+
+  function loadingFields(i: number | null | undefined) {
+    const stop = i != null ? o.stops[i] : null;
+    if (!stop || i == null)
+      return (
+        <p>
+          Adaugă un punct de tip „Încărcare” la punctele traseului și salvează
+          ciorna.
+        </p>
+      );
+    const src = r?.stops[i];
+    const role = stop.arrival_role;
+    const path = "stops/" + i + "/";
+    function activate(d: OrderDraft, index: number) {
+      const row = d.stops[index];
+      if (!row.arrival_role) {
+        // O oră tipărită sau incertă nu se activează la editarea altui câmp.
+        row.time_from = row.time_to = null;
+        row.arrival_role = "arrival";
+      }
+      return row;
+    }
+    return (
+      <div className="arrivalFields">
+        <b>Prima încărcare · punctul {i + 1}</b>
+        <small>
+          Verifică ora scrisă cu pixul lângă acest punct în programul de jos.
+        </small>
+        {!role && stop.time_from && stop.time_from !== src?.time_from.value && (
+          <small>
+            Oră inactivă din ciornă · {stop.time_from}. Verifică în original
+            înainte de a o introduce.
+          </small>
+        )}
+        {field(
+          "Locul primei încărcări",
+          stop.site,
+          src?.site,
+          (d, v) => (d.stops[i].site = v),
+          undefined,
+          path + "site",
+        )}
+        <div className="pair">
+          {field(
+            "Data primei încărcări",
+            stop.date,
+            src?.date,
+            (d, v) => (d.stops[i].date = v),
+            undefined,
+            path + "date",
+          )}
+          {select(
+            "Rolul orei",
+            role ?? "arrival",
+            {
+              arrival: roles.arrival,
+              deadline: roles.deadline,
+              eta: roles.eta,
+            },
+            (d, v) => (activate(d, i).arrival_role = v),
+            path + "arrival_role",
+          )}
+          {(["time_from", "time_to"] as const).map((k, j) => {
+            const original = src?.[k];
+            return (
+              <div key={k}>
+                {field(
+                  ["Ora primei încărcări", "Sfârșit interval"][j],
+                  role ? stop[k] : null,
+                  original,
+                  (d, v) => (activate(d, i)[k] = v),
+                  originalInk(original),
+                  path + k,
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
   function action(a: ActionDraft, i: number) {
     const src = r?.actions[i];
+    const original = src?.note.raw || "—";
+    const separateTimes = [src?.time.raw, src?.time_to.raw].filter(
+      (t) => t && !original.includes(t),
+    );
+    const invalidStop =
+      a.stop_index != null &&
+      (a.stop_index < 0 || a.stop_index >= o.stops.length);
+    const stage =
+      op?.dkv_dispatch && op.stages.find((s) => s.action_index === i);
+    const loading = stage && stage.task === "zagruzka";
+    const delivery = stage && stage.task === "dostavka";
     return (
       <div key={i} className="group">
         <b>
-          {tasks[a.kind]} · {when(a)}
+          {tasks[a.kind]}
+          {!loading && " · " + when(a)}
         </b>
-        <small>
-          Original · {src?.note.raw || "—"} {src?.time.raw} {src?.time_to.raw}
-        </small>
+        <small>Original · {[original, ...separateTimes].join(" ")}</small>
         {field(
           "Nota " + (i + 1),
           a.note,
@@ -138,45 +255,79 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
             (d, v) => (d.actions[i].kind = v),
             "actions/" + i + "/kind",
           )}
-          {(["date", "time", "time_to"] as const).map((k, j) => (
-            <div key={k} data-field={"actions/" + i + "/" + k}>
-              {field(
-                ["Data", "Ora", "Ora finală"][j],
-                a[k],
-                src?.[k],
-                (d, v) => (d.actions[i][k] = v),
+          {!loading && (
+            <>
+              {(["date", "time", "time_to"] as const).map((k, j) => (
+                <div key={k} data-field={"actions/" + i + "/" + k}>
+                  {field(
+                    [
+                      "Data",
+                      delivery ? "Ora de sosire la TMMF" : "Ora",
+                      "Ora finală",
+                    ][j],
+                    a[k],
+                    src?.[k],
+                    (d, v) => {
+                      d.actions[i][k] = v;
+                      if (
+                        delivery &&
+                        k === "time" &&
+                        v &&
+                        d.actions[i].time_role === "unknown"
+                      )
+                        d.actions[i].time_role = "arrival";
+                    },
+                    delivery && k !== "date"
+                      ? originalInk(src?.[k])
+                      : undefined,
+                  )}
+                </div>
+              ))}
+              {select(
+                "Rolul orei",
+                a.time_role,
+                roles,
+                (d, v) => (d.actions[i].time_role = v),
+                "actions/" + i + "/time_role",
               )}
-            </div>
-          ))}
-          {select(
-            "Rolul orei",
-            a.time_role,
-            roles,
-            (d, v) => (d.actions[i].time_role = v),
-            "actions/" + i + "/time_role",
+            </>
           )}
         </div>
-        <label>
-          Punct asociat
-          <select
-            data-field={"actions/" + i + "/stop_index"}
-            value={a.stop_index ?? ""}
-            onChange={(e) =>
-              change(
-                (d) =>
-                  (d.actions[i].stop_index =
-                    e.target.value === "" ? null : Number(e.target.value)),
-              )
-            }
-          >
-            <option value="">Neasociat</option>
-            {o.stops.map((s, k) => (
-              <option key={k} value={k}>
-                {k + 1} · {s.site}
-              </option>
-            ))}
-          </select>
-        </label>
+        {loading ? (
+          loadingFields(first)
+        ) : delivery ? (
+          <small>
+            Livrare la TMMF · verifică ora scrisă cu pixul sus în stânga.
+          </small>
+        ) : null}
+        {((!loading && !delivery) || invalidStop) && (
+          <label>
+            Punct asociat
+            <select
+              data-field={"actions/" + i + "/stop_index"}
+              value={a.stop_index ?? ""}
+              onChange={(e) =>
+                change(
+                  (d) =>
+                    (d.actions[i].stop_index =
+                      e.target.value === "" ? null : Number(e.target.value)),
+                )
+              }
+            >
+              {invalidStop && (
+                <option disabled value={a.stop_index!}>
+                  Punct inexistent
+                </option>
+              )}
+              <option value="">Neasociat</option>
+              {o.stops.map((s, k) => (
+                <option key={k} value={k}>
+                  {k + 1} · {s.site}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
     );
   }
@@ -191,6 +342,37 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
         )}
       </div>
     ));
+  }
+  function point(i: number) {
+    const s = o.stops[i];
+    return (
+      <div className="group" key={i}>
+        {first === i ? (
+          <b>
+            Punct {i + 1} · {s.site || "Loc de verificat"}
+          </b>
+        ) : (
+          field(
+            "Punct " + (i + 1),
+            s.site,
+            r?.stops[i]?.site,
+            (d, v) => (d.stops[i].site = v),
+            undefined,
+            "stops/" + i + "/site",
+          )
+        )}
+        <div className="pair">
+          {select(
+            "Tip punct",
+            s.kind,
+            stopKinds,
+            (d, v) => (d.stops[i].kind = v),
+            "stops/" + i + "/kind",
+          )}
+          {first !== i && !inactiveStop(i) && times(i)}
+        </div>
+      </div>
+    );
   }
   const coded = o.header_codes.some((c) => /^(GEF|CEV)/i.test(c.label));
   return (
@@ -223,17 +405,26 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
       <button onClick={() => change((d) => d.actions.push({ ...blankAction }))}>
         + Adaugă notă din colț
       </button>
-      {(suppressed.length > 0 ||
-        (op?.stop_times_suppressed && o.stops.length > 0)) && (
+      {(suppressed.length > 0 || o.stops.some((_, i) => inactiveStop(i))) && (
         <details className="cancelled">
-          <summary>Anulate prin nota din colț ▾</summary>
+          <summary>
+            {op?.dkv_dispatch
+              ? "Alte note și ore inactive"
+              : "Anulate prin nota din colț"}{" "}
+            ▾
+          </summary>
           {suppressed.map((i) => o.actions[i] && action(o.actions[i], i))}
-          {o.stops.map((s, i) => (
-            <div key={i}>
-              {s.site}
-              <div className="pair">{times(i)}</div>
-            </div>
-          ))}
+          {o.stops.map(
+            (s, i) =>
+              inactiveStop(i) && (
+                <div key={i}>
+                  {op?.dkv_dispatch && s.kind === "driver_change"
+                    ? point(i)
+                    : s.site}
+                  <div className="pair">{times(i)}</div>
+                </div>
+              ),
+          )}
         </details>
       )}
       <h3>02 · Identificatori</h3>
@@ -338,28 +529,9 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
         </div>
       </details>
       <h3>03 · Puncte și observații</h3>
-      {o.stops.map((s, i) => (
-        <div className="group" key={i}>
-          {field(
-            "Punct " + (i + 1),
-            s.site,
-            r?.stops[i]?.site,
-            (d, v) => (d.stops[i].site = v),
-            undefined,
-            "stops/" + i + "/site",
-          )}
-          <div className="pair">
-            {select(
-              "Tip punct",
-              s.kind,
-              stopKinds,
-              (d, v) => (d.stops[i].kind = v),
-              "stops/" + i + "/kind",
-            )}
-            {!op?.stop_times_suppressed && times(i)}
-          </div>
-        </div>
-      ))}
+      {o.stops.map(
+        (s, i) => !(op?.dkv_dispatch && s.kind === "driver_change") && point(i),
+      )}
       <button
         onClick={() =>
           change((d) =>
@@ -375,10 +547,11 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
       >
         + Punct
       </button>
+      {op?.dkv_dispatch && <h3>Remarcile orderului</h3>}
       {o.notes.map((v, i) => (
         <div key={i}>
           {field(
-            "Observație " + (i + 1),
+            (op?.dkv_dispatch ? "Remarcă " : "Observație ") + (i + 1),
             v,
             r?.notes[i],
             (d, x) => (d.notes[i] = x),
@@ -386,7 +559,7 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
         </div>
       ))}
       <button onClick={() => change((d) => d.notes.push(null))}>
-        + Observație
+        {op?.dkv_dispatch ? "+ Remarcă" : "+ Observație"}
       </button>
     </>
   );

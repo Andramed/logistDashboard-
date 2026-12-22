@@ -401,6 +401,65 @@ class PrivateTest(unittest.TestCase):
             self.provider.recognize(b'%PDF-bad', batch)
         self.open.assert_not_called()
 
+    def test_dkv_reloads_legacy_review_without_retry_or_loss_of_corrections(self):
+        from test_dkv import loading_example
+        job = self.store.upload(self.pdf, 'private')[1]
+        self.replies(COUNT, completion(loading_example()))
+        done = self.finish(job, [3])
+        original = done.extraction.model_copy(deep=True)
+        raw = done.model_dump()
+        item = raw['draft']['orders'][0]
+        item['truck'] = 'LTM007'
+        item['notes'] = ['Corectură locală']
+        for stop in item['stops']:
+            stop.pop('arrival_role')
+        old = raw['operations'][0]
+        old.pop('dkv_dispatch')
+        old['stop_times_suppressed'] = True
+        old['stages'][0].pop('source_stop_index')
+        old['stages'][0].update(time=None, destination=None, destination_type=None)
+        with self.store.connection(write=True) as db:
+            db.execute('UPDATE imports SET job=? WHERE id=?', (json.dumps(raw), job.id))
+        restarted = Store(self.db, self.provider)
+        current = restarted.get(job.id)
+        self.assertEqual(restarted.upload(self.pdf, 'private'), (200, current))
+        self.assertEqual(current.extraction, original)
+        self.assertEqual(current.extraction.orders[0].stops[1].time_from.page, 3)
+        self.assertEqual(current.draft.orders[0].truck, 'LTM007')
+        self.assertIn('Corectură locală', current.draft.orders[0].notes)
+        self.assertEqual(current.operations[0].stages[0].time, '23:30')
+        self.assertEqual(current.operations[0].stages[0].destination, 'Depozit Nord')
+        self.assertEqual(current.revision, done.revision)
+        self.assertEqual(current.usage, done.usage)
+        current.draft.orders[0].stops[1].time_from = '22:35'
+        saved = restarted.apply(job.id, Update(revision=current.revision, draft=current.draft))
+        self.assertEqual(restarted.get(job.id).operations[0].stages[0].time, '22:35')
+        self.assertEqual(saved.extraction, original)
+        self.assertEqual(self.open.call_count, 2)
+
+    def test_dkv_direct_images_and_status_correction_after_first_loading(self):
+        from test_dkv import loading_example
+        job = self.store.upload(self.pdf, 'private')[1]
+        self.replies(COUNT, completion(loading_example()))
+        result = self.finish(job, [2])
+        self.assertIsNone(result.ocr_pages)
+        request = json.loads(self.open.call_args.args[0].data)
+        prompt = request['instructions']
+        self.assertLess(prompt.index('FIRST identify the full transport line'), prompt.index('FIRST loading stop'))
+        self.assertIn('upper left', prompt)
+        self.assertIn('TMMF', prompt)
+        self.assertIn('driver changes', prompt)
+        self.assertEqual(sum(p['type']=='input_image' for p in request['input'][0]['content']), 1)
+        self.assertEqual(result.operations[0].stages[0].time, '23:30')
+        action = result.draft.orders[0].actions[0]
+        action.kind, action.note = 'dostavka', 'Доставка'
+        saved = self.store.apply(job.id, Update(revision=result.revision, draft=result.draft))
+        stage = saved.operations[0].stages[0]
+        self.assertEqual((stage.destination, stage.time), ('TMMF', None))
+        self.assertTrue(saved.operations[0].stop_times_suppressed)
+        self.assertEqual(saved.extraction.orders[0].actions[0].note.raw, 'Загрузка')
+        self.assertEqual(self.open.call_count, 2)
+
     def test_old_job_deserializes_without_openai_fields(self):
         data = new_job().model_dump()
         del data['openai_batches']

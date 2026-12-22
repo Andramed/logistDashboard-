@@ -6,6 +6,7 @@
         "origin": {
           "enum": [
             "corner",
+            "upper_left",
             "body",
             "unknown"
           ],
@@ -44,6 +45,7 @@
         "time_role": {
           "enum": [
             "appointment",
+            "arrival",
             "eta",
             "actual",
             "check",

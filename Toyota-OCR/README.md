@@ -13,6 +13,12 @@ Pentru utilizare pe Windows, urmează [primul order cu OpenAI](../README.md). Pe
 - GPT-5.4 și GPT-6 împart plafonul local Avansat. Tarifele depind de model. Fiecare rezervare folosește identificatorul ales. Când modelele diferă, `Job.usage.model` este nul și identificatorii se citesc per lot.
 - Bugetul lansatorului și importurile se află în `Toyota-OCR/data`. La o migrare, oprește aplicația înainte să copiezi întregul director într-o destinație goală. O copie nouă fără acest director nu cunoaște consumul sau importurile anterioare. Nu expune serviciul în rețea.
 
+### Liniile DKV5 și DKV1
+
+În modul OpenAI, paginile alese ajung integral la model, fără OCR local preliminar. Pentru fiecare order, modelul identifică linia completă, apoi statutul scris de mână în antet. `toyota_rules.py` stabilește sarcina și sursa orei. La Zagruzka se folosește prima încărcare în ordinea traseului, cu ora scrisă cu pixul lângă ea. La Dostavka destinația de livrare este TMMF și ora se citește din antet, de regulă sus în stânga. Schimbul de șofer poate apărea în remarci.
+
+Rezultatul se citește din `operations`. O propunere fără oră se verifică pe pagina originală. Recalcularea unei ciorne vechi la redeschidere folosește datele locale deja extrase. Orderele confirmate rămân neschimbate. Vezi [pașii de verificare](../README.md#cum-verifici-liniile-dkv5-și-dkv1) și `test_dkv.py` pentru exemple fictive.
+
 ## Dezvoltare și pornire manuală
 
 La o instalare din surse poți folosi Git, Python 3.12 și Node.js 24. Pentru o copie publicată, clonează ramura care include această versiune. Într-o copie curată, actualizările deja publicate se preiau cu `git pull --ff-only`. Modificările dintr-o altă copie locală sau Cloud trebuie transferate separat.
@@ -57,7 +63,7 @@ Citește mai întâi **Toyota-OCR-Specificatii.md**. Secțiunea 2 descrie interf
 
 După instalarea bibliotecilor, rulează `python pilot.py toyota` pentru cele patru cazuri sintetice. Deschide `examples/toyota-review.json` pentru rezultatul complet sau `examples/toyota-actions.json` pentru datele de intrare. Nu este necesară nicio conexiune externă. Cazurile sunt independente de PDF-ul fictiv folosit de server.
 
-- LTM 112 · DKV509 · GEF 0071 · Dostavka → încărcat, spre punctul de încărcare TMMF.
+- LTM 112 · DKV509 · GEF 0071 · Dostavka → încărcat, livrare la TMMF.
 - LTM 113 · DDV104 · Zagruzka → gol, urmează încărcarea.
 - LTM 014 · CAP007 · Check → etapa camionului trebuie stabilită. Nota de jos „Zagruzka 06:00” este anulată.
 - LTM 115 · DKV103 · Zagruzka + Dostavka → două etape în același order. GEF 1 este remorca actuală, GEF 2 este următoarea.

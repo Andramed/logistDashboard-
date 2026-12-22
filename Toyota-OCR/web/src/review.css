@@ -197,6 +197,7 @@
   margin-bottom: 8px;
 }
 .review .initialReadings {
+  margin-top: 8px;
   padding: 10px 12px;
   border-radius: 10px;
   background: #131f30;
@@ -321,6 +322,36 @@
   }
 }
 
+.review .arrivalFields {
+  border-top: 1px solid #30475a;
+  padding-top: 13px;
+}
+.review .arrivalFields b {
+  color: var(--mint);
+}
+.review .form > .dispatch {
+  margin-top: 0;
+}
+@media (max-width: 480px) {
+  .review .rail {
+    grid-template-columns: minmax(84px, 0.65fr) minmax(0, 1.35fr);
+  }
+  .review .rail select {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  .dispatchSource button {
+    margin-left: 0;
+  }
+}
+.review .pageTools {
+  margin-bottom: 12px;
+  padding: 6px 0;
+}
+.review .pageTools > summary {
+  cursor: pointer;
+  font-size: 13px;
+}
 .review .pageIndex {
   display: grid;
   gap: 10px;

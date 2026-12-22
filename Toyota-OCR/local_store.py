@@ -6,7 +6,7 @@ import secrets
 import sqlite3
 from threading import Lock
 
-from domain import Confirm, Job, Problem, Start, Update, issues_for
+from domain import Confirm, Problem, Start, Update, issues_for, read_stored_job
 from local_recognition import extract
 from pdf_worker import OcrError, process_pdf
 from openai_orders import OpenAIOrders, ServiceError, append_orders, total_usage
@@ -55,7 +55,7 @@ class Store:
         row = db.execute("SELECT job, confirmation FROM imports WHERE id=?", (job_id,)).fetchone()
         if row is None:
             raise ImportErrorResponse(404, "NOT_FOUND", "Import inexistent.")
-        job = Job.model_validate_json(row[0])
+        job = read_stored_job(row[0])
         if job.mode == 'private' and self.provider is None:
             raise ImportErrorResponse(403, "PRIVATE_ONLY", "Deschide importul cu PORNESTE-OPENAI.bat.")
         return job, row[1]
@@ -74,7 +74,7 @@ class Store:
             with self.connection() as db:
                 row = db.execute("SELECT job FROM imports WHERE digest=?", (digest,)).fetchone()
                 if row:
-                    return 200, Job.model_validate_json(row[0])
+                    return 200, read_stored_job(row[0])
             try:
                 count = process_pdf(pdf)
             except OcrError as error:
@@ -94,7 +94,7 @@ class Store:
         with self.connection(write=True) as db:
             row = db.execute("SELECT job FROM imports WHERE digest=?", (digest,)).fetchone()
             if row:
-                return 200, Job.model_validate_json(row[0])
+                return 200, read_stored_job(row[0])
             prefix = {"demo": "demo-", "local_review": "local-", "private": "ai-"}[mode]
             job = new_job(mode, prefix + secrets.token_hex(12), count)
             db.execute("INSERT INTO imports(id,digest,pdf,job) VALUES(?,?,?,?)",

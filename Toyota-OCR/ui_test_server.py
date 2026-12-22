@@ -16,6 +16,8 @@ from local_server import HOSTS, ORIGINS, create_app
 def private_test(directory):
     """Bundle-ul de producție pe alt port. Înlocuim transportul înainte de pornire."""
     from openai_orders import API, MODEL, Credentials
+    from test_dkv import loading_example
+    from export import header_test
     from test_openai_orders import COUNT, completion, fixture_ledger
 
     def respond(req, timeout):
@@ -35,7 +37,19 @@ def private_test(directory):
                 response = COUNT
             else:
                 assert req.full_url == API + '/responses' and data['store'] is False
-                response = completion()
+                order = loading_example() if data['model'] == 'gpt-6.2-sol' else header_test()
+                order.orders[0].actions[0].origin = 'upper_left'
+                if len(images) == 2 and data['model'] == 'gpt-6.2-sol':
+                    # Antet pe prima imagine, program pe a doua. Ora primei
+                    # încărcări este numai tipărită. Nu se poate folosi automat.
+                    from domain import readings
+                    item = order.orders[0]
+                    item.pages = [1, 2]
+                    for _, reading in readings(item.stops[1:]):
+                        if reading.page:
+                            reading.page = 2
+                    item.stops[1].time_from.source = 'printed'
+                response = completion(order)
         return BytesIO(json.dumps(response).encode())
 
     HOSTS.add('127.0.0.1:8767')

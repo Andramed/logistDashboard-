@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Toyota OCR",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "description": "Demo și OCR Windows rămân locale. Lansarea privată cere X-Toyota-Session. Numai mode=private cu approve_external=true și pagini explicite poate apela OpenAI."
   },
   "servers": [
@@ -1463,6 +1463,7 @@
           "origin": {
             "enum": [
               "corner",
+              "upper_left",
               "body",
               "unknown"
             ],
@@ -1501,6 +1502,7 @@
           "time_role": {
             "enum": [
               "appointment",
+              "arrival",
               "eta",
               "actual",
               "check",
@@ -1542,6 +1544,7 @@
           "origin": {
             "enum": [
               "corner",
+              "upper_left",
               "body",
               "unknown"
             ],
@@ -1612,6 +1615,7 @@
           "time_role": {
             "enum": [
               "appointment",
+              "arrival",
               "eta",
               "actual",
               "check",
@@ -2024,6 +2028,11 @@
             "title": "Stop Times Suppressed",
             "type": "boolean"
           },
+          "dkv_dispatch": {
+            "default": false,
+            "title": "Dkv Dispatch",
+            "type": "boolean"
+          },
           "stages": {
             "items": {
               "$ref": "#/components/schemas/Stage"
@@ -2416,6 +2425,7 @@
           "time_role": {
             "enum": [
               "appointment",
+              "arrival",
               "eta",
               "actual",
               "check",
@@ -2449,7 +2459,10 @@
           "destination_type": {
             "anyOf": [
               {
-                "const": "loading_point",
+                "enum": [
+                  "loading_point",
+                  "delivery_point"
+                ],
                 "type": "string"
               },
               {
@@ -2457,6 +2470,18 @@
               }
             ],
             "title": "Destination Type"
+          },
+          "source_stop_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source Stop Index"
           },
           "needs_stage_check": {
             "title": "Needs Stage Check",
@@ -2525,6 +2550,23 @@
       "StopDraft": {
         "additionalProperties": false,
         "properties": {
+          "arrival_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "arrival",
+                  "eta",
+                  "deadline"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Arrival Role"
+          },
           "kind": {
             "enum": [
               "start",

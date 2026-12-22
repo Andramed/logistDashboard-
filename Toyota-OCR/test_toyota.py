@@ -31,7 +31,7 @@ class ToyotaTests(unittest.TestCase):
     def test_dostavka(self):
         s=self.view[0].stages[0]
         self.assertEqual((s.task,s.load_state,s.destination,s.destination_type),
-                         ('dostavka','loaded','TMMF','loading_point'))
+                         ('dostavka','loaded','TMMF','delivery_point'))
         self.assertEqual(self.j.draft.orders[0].stops,[])
         x=header_test()
         self.assertEqual(operations(draft_of(x))[0].stages[0].load_state,'loaded')

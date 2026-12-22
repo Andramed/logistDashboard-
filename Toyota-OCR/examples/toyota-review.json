@@ -805,6 +805,7 @@
       "priority_source": "corner",
       "suppressed_action_indices": [],
       "stop_times_suppressed": true,
+      "dkv_dispatch": true,
       "stages": [
         {
           "action_index": 0,
@@ -815,7 +816,8 @@
           "time_role": "unknown",
           "load_state": "loaded",
           "destination": "TMMF",
-          "destination_type": "loading_point",
+          "destination_type": "delivery_point",
+          "source_stop_index": null,
           "needs_stage_check": false
         }
       ]
@@ -843,6 +845,7 @@
       "priority_source": "corner",
       "suppressed_action_indices": [],
       "stop_times_suppressed": true,
+      "dkv_dispatch": false,
       "stages": [
         {
           "action_index": 0,
@@ -854,6 +857,7 @@
           "load_state": "empty",
           "destination": null,
           "destination_type": null,
+          "source_stop_index": null,
           "needs_stage_check": false
         }
       ]
@@ -878,6 +882,7 @@
         1
       ],
       "stop_times_suppressed": true,
+      "dkv_dispatch": false,
       "stages": [
         {
           "action_index": 0,
@@ -889,6 +894,7 @@
           "load_state": "unknown",
           "destination": null,
           "destination_type": null,
+          "source_stop_index": null,
           "needs_stage_check": true
         }
       ]
@@ -916,6 +922,7 @@
       "priority_source": "corner",
       "suppressed_action_indices": [],
       "stop_times_suppressed": true,
+      "dkv_dispatch": true,
       "stages": [
         {
           "action_index": 0,
@@ -926,7 +933,8 @@
           "time_role": "unknown",
           "load_state": "empty",
           "destination": null,
-          "destination_type": null,
+          "destination_type": "loading_point",
+          "source_stop_index": null,
           "needs_stage_check": false
         },
         {
@@ -938,7 +946,8 @@
           "time_role": "unknown",
           "load_state": "loaded",
           "destination": "TMMF",
-          "destination_type": "loading_point",
+          "destination_type": "delivery_point",
+          "source_stop_index": null,
           "needs_stage_check": false
         }
       ]

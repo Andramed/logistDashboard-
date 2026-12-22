@@ -32,6 +32,21 @@ Poți schimba modelul și după ce ai ales paginile. O schimbare anulează acord
 
 Notează separat ce a fost citit greșit, ce a fost interpretat greșit și ce a fost inventat. Verifică și dacă lipsesc ordere. Poți folosi tabelul de evaluare din pachet fără să introduci date din document. **O singură probă nu stabilește precizia pe alte ordere.** Corecțiile salvează ciorna locală. Ele nu antrenează automat un model.
 
+## Cum verifici liniile DKV5 și DKV1
+
+Aplicația caută mai întâi linia completă, inclusiv cifrele adăugate de mână. De exemplu, „DKV5 09” devine **DKV509**, iar „DKV1 03” devine **DKV103**. Dacă apare doar partea tipărită și sufixul nu se distinge, verifică rubrica **Linie** în original. Apoi compară statutul scris sus pe fiecare order.
+
+| Ce scrie sus | Ce ar trebui să vezi la **Verifică orderele** |
+|---|---|
+| **Zagruzka / Загрузка** | Camion gol. Aplicația ia locul și ora scrisă cu pixul la prima încărcare din programul de jos. Dacă primul punct de încărcare e la 23:30 și următorul la 01:00, ora corectă este 23:30. |
+| **Dostavka / Доставка** | Camion încărcat. Livrarea este la **TMMF**. Verifică ora de sosire scrisă cu pixul, de obicei sus în stânga. Orele din tabel rămân inactive. |
+
+**Vezi originalul** deschide pagina sursă. „До 4³⁰” înseamnă **Până la 04:30**. „ETA” rămâne estimare. Dacă ora de sosire lipsește sau e neclară, verifică imaginea și completează ora în format HH:MM. Schimbul de șofer și alte însemnări secundare apar la **Remarci**. Folosește **Salvează ciorna** după corecturi.
+
+**Organizează paginile** deschide lista paginilor neatribuite. De exemplu, după analiza primei pagini din 23, restul de 22 pot rămâne neatribuite. Pentru a continua citirea, folosește **Import → Analizează alte pagini**. Atribuie manual o pagină unui order doar dacă ești sigur că îi aparține.
+
+Redeschiderea unui import vechi în curs de verificare recalculează interpretarea din datele salvate, fără trimitere la OpenAI. Dacă o oră nu a fost citită atunci, o poți completa manual. Pentru a testa citirea cu instrucțiunile noi, alege o pagină autorizată, încă neanalizată, cu un order complet. O nouă trimitere poate avea cost API.
+
 ## Continuă importul și salvează
 
 - PDF-ul poate avea 1–100 de pagini, maximum 10 MiB, fără parolă. Poți selecta **1–3 pagini pe trimitere**. Alege împreună paginile unui order. Pentru mai multe pagini, verifică legăturile manual. În **Organizează orderele** poți separa, reuni sau reordona propunerile.

@@ -126,7 +126,8 @@ class OpenAIOrders:
             '\nThe document is supplied as one or more page images. Number ONLY the supplied '
             'images consecutively from 1 in input order, for every page reference. '
             'Ignore printed page numbers. Retain all readable handwritten dispatch notes '
-            'including superscript minutes. Check each corner before reading the timetable.'
+            'including superscript minutes. Identify each line first, then inspect the upper '
+            'corners of that order before reading its timetable.'
         )
         self.prompt_version = hashlib.sha256(self.instructions.encode()).hexdigest()
 

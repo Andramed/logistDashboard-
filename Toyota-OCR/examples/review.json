@@ -250,6 +250,7 @@
         "references": [],
         "stops": [
           {
+            "arrival_role": null,
             "kind": "loading",
             "site": "North Demo Hub",
             "date": "2026-12-17",
@@ -257,6 +258,7 @@
             "time_to": null
           },
           {
+            "arrival_role": null,
             "kind": "unloading",
             "site": "East Demo Site",
             "date": "2026-12-18",
@@ -283,6 +285,7 @@
         "references": [],
         "stops": [
           {
+            "arrival_role": null,
             "kind": "loading",
             "site": "West Demo Hub",
             "date": "2026-12-18",
@@ -290,6 +293,7 @@
             "time_to": null
           },
           {
+            "arrival_role": null,
             "kind": "unloading",
             "site": "South Demo Site",
             "date": "2026-12-18",
@@ -347,6 +351,7 @@
       "priority_source": "review",
       "suppressed_action_indices": [],
       "stop_times_suppressed": false,
+      "dkv_dispatch": false,
       "stages": []
     },
     {
@@ -361,6 +366,7 @@
       "priority_source": "review",
       "suppressed_action_indices": [],
       "stop_times_suppressed": false,
+      "dkv_dispatch": false,
       "stages": []
     }
   ]

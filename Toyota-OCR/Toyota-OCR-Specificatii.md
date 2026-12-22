@@ -53,7 +53,7 @@ Aceste reguli se aplică pe orderul turei. Înregistrarea păstrează textul sur
 | GEF 1 sau GEF(1) | Remorca acroșată în prezent la camion. | **Remorcă actuală**. |
 | GEF 2 sau GEF(2) | Remorca ce urmează să fie acroșată. | **Următoarea remorcă**. Nu apare ca actuală până la o schimbare confirmată. |
 | до urmat de oră | Până la ora indicată. | **Termen-limită**. Când nu apare o acțiune, păstrează doar termenul și cere detalii despre activitate. |
-| Dostavka / Доставка | Camionul este încărcat și pleacă spre punctul de încărcare TMMF. | **Încărcat · Spre TMMF**. În detalii apare „Punct de încărcare”. |
+| Dostavka / Доставка | Camionul este încărcat și pleacă spre TMMF. | **Încărcat · Spre TMMF**. Pentru DKV5 și DKV1, TMMF este punctul de livrare. |
 | Zagruzka / Загрузка | Camionul este gol și urmează să fie încărcat. | **Gol · Urmează încărcarea**. Locul se citește separat din order. |
 | Check | Dispecerul trebuie să verifice ce face camionul și să stabilească etapa curentă. | **De verificat · Etapă necunoscută**. Starea încărcăturii rămâne necunoscută. |
 
@@ -62,11 +62,19 @@ Exemplu fictiv cu „LTM 112”, „DKV5 09”, „GEF 0071” și „Dostavka�
 
 **Un order poate descrie două etape.** Pentru „Загрузка + Доставка”, păstrează un singur order cu două acțiuni în ordinea scrisă. Prima arată camionul gol înaintea încărcării. A doua arată camionul încărcat la plecarea spre TMMF. Din această succesiune nu se poate determina automat care etapă este activă acum. O oră comună ambiguă rămâne în textul original până la confirmarea asocierii.
 
+### Ordere DKV5 și DKV1
+
+1. Identifică mai întâi linia completă pentru fiecare order. Păstrează sufixul și zerourile. Formele „DKV5 09” și „DKV1 03” dau DKV509 și DKV103. Un cod DKV complet are cel puțin trei cifre. Verifică manual un sufix ilizibil. Nu deduce linia din modelul formularului.
+2. Citește statutul scris de mână sus. Distinge adnotările din stânga sus (`upper_left`) de celelalte instrucțiuni din colț (`corner`). Un titlu tipărit sau o mențiune în tabel nu stabilește statutul.
+3. La **Zagruzka / Загрузка** găsește primul punct de tip `loading` în ordinea traseului. Folosește locul, data explicită a acelui punct și ora de sosire scrisă cu pixul lângă el. Prima încărcare poate urma unui schimb de șofer. Nu alege ora minimă, o oră tipărită sau tăiată ori ora următoarei încărcări. Dacă ora lipsește, păstrează locul și cere verificarea orei.
+4. La **Dostavka / Доставка** camionul este încărcat și locul de livrare este TMMF. Caută ora de sosire scrisă cu pixul sus în stânga. Cuvântul și ora pot fi pe rânduri diferite ale aceleiași instrucțiuni. O altă adnotare de sus poate furniza ora numai dacă legătura cu livrarea este clară. Nu completa data sau ora din tabelul de jos.
+5. Păstrează un termen „до” și o estimare „ETA” cu semnificațiile lor. Schimbul de șofer și notele secundare pot apărea în remarci, în limba originală, fără date de contact sau nume. O oră incertă rămâne de verificat. La două etape distincte păstrează separat dovezile fiecăreia.
+
 ### Ce se anulează când există o notă în colț
 
 1. Citește ambele colțuri superioare ale fiecărui order, după corectarea rotației paginii. Sunt suficiente o oră, o informație scrisă de dispecer sau un statut. Un antet cu identificatori, o dată de tură sau o simplă linie grafică nu constituie singur o sarcină.
 2. Când există o astfel de notă, **numai instrucțiunile din colțuri intră în lista de lucru**. Păstrează toate rândurile aceleiași note și ambele colțuri. Poziția unei instrucțiuni în lista extrasă nu îi stabilește prioritatea.
-3. Orele, datele și statusurile din partea de jos sunt anulate pentru operare. Păstrează-le la sursă, fără să le folosești pentru stare, planificare, ETA, alerte sau completarea unui câmp gol. Identificatorii și lista punctelor rămân vizibile. O săgeată clară poate asocia o notă cu un punct, fără a copia timpul acestuia.
+3. Orele, datele și statusurile din partea de jos sunt anulate pentru operare, cu excepția primei încărcări la Zagruzka pe DKV5 și DKV1. Păstrează-le la sursă, fără să le folosești pentru stare, planificare, ETA, alerte sau completarea unui câmp gol. Identificatorii și lista punctelor rămân vizibile. O săgeată clară poate asocia o notă cu un punct, fără a copia timpul acestuia.
 4. Dacă în colț există doar „Check”, creează o verificare fără oră. Dacă apare doar ora, păstrează ora fără a inventa acțiunea. Dacă textul este ilizibil, cere verificare. Nu reactiva programul inferior.
 5. **Ipoteză de lucru când colțurile sunt goale** — afișează programul inferior pentru verificare manuală, fără să alegi o etapă activă. O notă cu poziție necunoscută se verifică separat. Regula funcționează per order, inclusiv pentru două ordere pe aceeași pagină.
 
@@ -104,7 +112,7 @@ Ecran desktop cu temă întunecată și contrast bun. La 1440 px, rezervă aprox
 |---|---|
 | Lista orderelor | Companie și număr de bord, linie, remorcă sau remorci, etape, oră sau „Fără oră”, pagini și decizie. Separă orderele cu sarcina Check de problemele tehnice de citire OCR. Filtre pentru De decis, Incluse, Excluse și De verificat. Contoare separate pentru pagini și ordere. |
 | Original | Vizualizator PDF local, pagina curentă, zoom, rotire vizuală, navigare și scurtătura „Vezi antetul”. Pentru antet deschide zona superioară a paginii, cu imaginea color. Pentru date afișează pagina sursă. Nu desena contururi deduse de model fără coordonate reale. |
-| Date | Mai întâi nota din colț, tipul acțiunii, data și ora, apoi identificatorii, punctele, observațiile. La focalizare afișează textul original și pagina. Sugestiile incerte se disting prin iconă și cuvânt, nu doar prin culoare. |
+| Date | La DKV5 și DKV1 arată linia, sarcina, locul și ora înainte de „Organizează paginile”. Păstrează nota din colț, identificatorii, punctele și observațiile. La focalizare afișează textul original și pagina. Sugestiile incerte se disting prin iconă și cuvânt, nu doar prin culoare. |
 | Decizie | „Include”, „Exclude”, „Lasă de decis”. Excluderea păstrează orderul și poate fi anulată înainte de confirmare. |
 | Corecturi | Editează numai `draft`. Arată „Modificat” și „Restabilește valoarea citită”. Permite adăugare, separare, reunire și reordonare cu previzualizarea paginilor afectate. |
 | Subsol | „Salvează ciorna”, „Am verificat orderul”, „Următoarea problemă”, „Rezumat”. Avertizează la părăsirea paginii dacă sunt modificări nesalvate. |
@@ -114,8 +122,8 @@ Ecran desktop cu temă întunecată și contrast bun. La 1440 px, rezervă aprox
 - Folosește câmpuri separate „Companie” și „Nr. de bord”. La salvare, transmite identificatorul integral în `draft.orders[i].truck`. Numărul de bord este text. Dacă se schimbă codul, arată în continuare citirea inițială.
 - Afișează „Linie” din `route`. Păstrează `order_ref` separat. Două camioane pe aceeași linie sunt posibile. Un cod de linie CAP este valid chiar dacă aspectul formularului este UNKNOWN.
 - Afișează **Actuală → Următoarea** pentru GEF 1 și GEF 2. Pentru GEF simplu sau CEV afișează „Remorcă tură” și eticheta originală. La editare schimbă valoarea din `header_codes`. BE recalculează `trailer` și rolurile. Dacă GEF 1 este gol, afișează „Nespecificată” în stânga, chiar dacă există GEF 2.
-- În lista turei afișează numai `operations[i].stages` pentru orderele incluse. Arată „Din colț” sau „Program de verificat”. În panoul de detalii grupează orele și acțiunile inferioare suprimate sub „Anulate prin nota din colț”. Nu le include în contoarele sarcinilor active.
-- Pentru fiecare acțiune permite corectarea zonei „Colț / Mai jos / Necunoscut”. Înainte de a salva ultima eliminare din colț, explică faptul că programul de jos revine la verificare. După salvare, afișează interpretarea nouă din BE.
+- În lista turei afișează numai `operations[i].stages` pentru orderele incluse. Arată „Din colț” sau „Program de verificat”. În panoul de detalii grupează orele și acțiunile inferioare suprimate sub „Anulate prin nota din colț” sau, pentru sarcinile DKV de mai sus, „Alte note și ore inactive”. Nu le include în contoarele sarcinilor active.
+- Pentru fiecare acțiune permite corectarea zonei „Sus în stânga / Colț / Mai jos / Necunoscut”. Înainte de a salva ultima eliminare din colț, explică faptul că programul de jos revine la verificare. După salvare, afișează interpretarea nouă din BE.
 - Diferențiază vizibil „Start”, „Până la”, „ETA”, „Interval” și „Oră fără tip”. Redă `≈` din textul sursă. Nu programa o alarmă dintr-un termen-limită sau dintr-o notă incertă.
 - Pentru fiecare acțiune arată textul sursă, semnificația și rolul orei. Pentru Check oferă filtrul „Etapă de verificat”. Confirmarea că textul a fost citit corect nu rezolvă sarcina de verificare a camionului. Nu porni automat o alertă fără oră.
 - Exemplul pentru aceste stări este `examples/toyota-review.json`. Este un set de probe local, independent de PDF-ul de demonstrație al fluxului HTTP.
@@ -141,13 +149,13 @@ Butonul „Confirmă importul” arată numărul de ordere selectate. Afișează
 | `Reading` | `raw` este textul vizibil, `value` este valoarea utilizabilă sau null, `page` este pagina fizică de la 1, `source` este printed, handwritten, mixed sau unknown, iar `quality` este clear, uncertain, illegible sau missing. |
 | `header_codes[]` | Perechi `label` și `reading`. Păstrează ordinea, prefixele, sufixele, zero-urile inițiale și câmpurile distincte GEF. |
 | `order_ref`, `route`, `truck`, `trailer`, `references[]` | Referința unică, linia recurentă, capul tractor, semiremorca și alte referințe. Nu transforma identificatorii în numere. |
-| `actions[]` | Fiecare are `origin` (corner, body sau unknown), `note`, `kind`, `date`, `time`, `time_to`, `time_role` și `stop_index` de la 0, dacă asocierea este sigură. Pentru „до” folosește deadline. Intervalul păstrează ambele capete. |
+| `actions[]` | Fiecare are `origin` (upper_left, corner, body sau unknown), `note`, `kind`, `date`, `time`, `time_to`, `time_role` și `stop_index` de la 0, dacă asocierea este sigură. Pentru „до” folosește deadline. Intervalul păstrează ambele capete. |
 | `stops[]` | Operațiuni în ordine, punct și adresă, data locală, ora de început și de sfârșit. Pot exista opriri pentru schimb de șofer, staționare, lăsare sau preluare de remorcă. |
 | `notes[]`, `unassigned_notes[]`, `unassigned_pages[]` | Observații pe order și conținut care nu poate fi asociat sigur. Nu pierde pagini și nu lega o notă de ultima cursă din listă doar din proximitate. |
 | `Draft` | Variantă editabilă cu valori simple, fără suprascrierea originalului. `decision` este pending, include sau exclude. Păstrează separat lista de dovezi la separare sau reunire. |
 | `Job.operations[]` | Câte o interpretare pentru fiecare order din ciornă, legată prin `order_index`. Include `company`, `fleet_number`, `line_number`, `trailers[]` cu label, number, role și câmpurile `current_trailer`, `next_trailer`, `tour_trailer`. Prefixul CEV se află în label. |
-| Prioritate | `priority_source` este corner sau review. `suppressed_action_indices` conține pozițiile dezactivate în `draft.orders[i].actions`. Când `stop_times_suppressed=true`, toate datele și orele din stops sunt inactive. O observație liberă nu devine o sarcină. |
-| `stages[]` | Etapele din colț, cu `action_index`, `task`, `date`, `time`, `time_to`, `time_role`, `load_state`, `destination`, `destination_type` și `needs_stage_check`. Indicii pornesc de la 0 în revizia curentă. Pentru text și zi/lună incomplete consultă nota și originalul. |
+| Prioritate | `priority_source` este corner sau review. `suppressed_action_indices` conține pozițiile dezactivate în `draft.orders[i].actions`. Când `stop_times_suppressed=true`, toate datele și orele din stops sunt inactive. Pentru `dkv_dispatch=true`, doar oprirea indicată prin `source_stop_index` poate furniza ora primei încărcări. În `StopDraft`, `arrival_role` indică o sosire, o estimare sau un termen. O valoare nulă lasă ora inactivă. O observație liberă nu devine o sarcină. |
+| `stages[]` | Etapele din colț, cu `action_index`, `task`, `date`, `time`, `time_to`, `time_role`, `load_state`, `destination`, `destination_type`, `source_stop_index` și `needs_stage_check`. Indicii pornesc de la 0 în revizia curentă. Pentru text și zi/lună incomplete consultă nota și originalul. |
 | `Issue` | `code`, `path`, `level`, `message`. Căile începând cu /extraction indică originalul. Celelalte sunt relative la draft. |
 
 Un `Reading` absent are raw, value și page nule. Pentru o citire ilizibilă, pagina rămâne cunoscută, dar value este null. Pentru text parțial se păstrează ce se vede și se cere verificare. Nu prezenta procente de încredere inventate. Orele se normalizează la HH:MM și datele complete la AAAA-LL-ZZ. Dacă apare doar 16.12, păstrează 16.12 în raw, fără an inventat. Pentru un interval peste miezul nopții, cere data de sfârșit înainte de orice automatizare. În v0.4 o poți documenta în observații. Fusul de afișare propus este Europe/Berlin, dar orele din document rămân locale până la confirmarea fusului opririi.
@@ -156,7 +164,7 @@ Un `Reading` absent are raw, value și page nule. Pentru o citire ilizibilă, pa
 
 ### Instrucțiune de implementare
 
-Serviciul FastAPI folosește modelele din domain.py, persistența SQLite și o sarcină de fundal pentru recunoaștere. Păstrează OCR-ul local, proiectul OpenAI de test și proiectul privat în configurații distincte. mock_server.py este un dublu de test. Reutilizează regulile din toyota_rules.py și păstrează identificatorii ca șiruri. Contractul 0.7.0 include lista modelelor, alegerea per lot, previzualizarea și istoricul trimiterilor.
+Serviciul FastAPI folosește modelele din domain.py, persistența SQLite și o sarcină de fundal pentru recunoaștere. Păstrează OCR-ul local, proiectul OpenAI de test și proiectul privat în configurații distincte. mock_server.py este un dublu de test. Reutilizează regulile din toyota_rules.py și păstrează identificatorii ca șiruri. Contractul 0.8.0 include și interpretarea DKV5 și DKV1 cu sursa orei. Păstrează lista modelelor, alegerea per lot, previzualizarea și istoricul trimiterilor.
 
 **Ruta de bază** este `/api/v1/toyota`. În serviciul privat fiecare cerere API include X-Toyota-Session primit din linkul unic al lansatorului. Răspunsurile sunt JSON, exceptând sursa PDF și imaginea JPEG. Folosește contract/openapi.json pentru tipuri și răspunsuri complete.
 
@@ -187,8 +195,10 @@ Serviciul FastAPI folosește modelele din domain.py, persistența SQLite și o s
 
 | Tip acțiune | load_state | destination | destination_type | needs_stage_check |
 |---|---|---|---|---|
-| dostavka | loaded | TMMF | loading_point | false |
-| zagruzka | empty | null | null | false |
+| dostavka pe DKV5 și DKV1 | loaded | TMMF | delivery_point | false |
+| zagruzka pe DKV5 și DKV1 | empty | primul loc de încărcare sau null | loading_point | false |
+| dostavka pe alte linii | loaded | TMMF | loading_point | false |
+| zagruzka pe alte linii | empty | null | null | false |
 | check | unknown | null | null | true |
 | altă acțiune | unknown | null | null | false |
 
@@ -297,7 +307,10 @@ OpenAI cere drepturi corespunzătoare pentru datele partajate și recomandă exc
 | Start de mână diferit de plecarea tipărită | Ora de mână din colț prevalează. Ora tipărită este inactivă. |
 | Set de 8 pagini | 1 DAS1, 4 CAP10 și 3 DDP30 în index. Orderele cu același camion se păstrează separat. |
 | Schimbarea acțiunii din Dostavka în Check | La salvare dispar destinația derivată și starea încărcat. Apare verificarea etapei. Originalul rămâne disponibil. |
-| Zagruzka + Dostavka | Un order, întâi gol, apoi încărcat către punctul de încărcare TMMF. Fără dublarea orei. |
+| DKV103, Загрузка, schimb la 21:00, prima încărcare la 23³⁰ și a doua la 01:00 | Prima încărcare, sosire 23:30. Schimbul este în remarci. |
+| DKV509, Доставка до 4³⁰ sus în stânga, 06:00 jos | Livrare la TMMF până la 04:30. Ora 06:00 rămâne inactivă. |
+| DKV509, Загрузка, oră tipărită sau ilizibilă la prima încărcare | Păstrează locul și cere verificarea orei. |
+| Zagruzka + Dostavka | Un order, întâi gol, apoi încărcat către TMMF. Fără dublarea orei. |
 | Antet mixt și note în rusă | Se vede textul original. GEF(2) gol rămâne gol. „0007” nu devine 7. |
 | ETA la 00:30, Check fără oră, dată fără an | Toate pot fi verificate. Niciuna nu generează automat o plecare. |
 | Două opriri la 23:40 și 03:15 cu date consecutive | Succesiune validă. Pentru același interval fără data de sfârșit se cere verificare. |

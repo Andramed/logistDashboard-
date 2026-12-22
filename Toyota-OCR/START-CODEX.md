@@ -1,6 +1,6 @@
 # Ordere Toyota · stadiul proiectului
 
-**T07 include alegerea modelului în proiectul API privat.** Următorul pas este compararea propunerilor cu un order autorizat. Vezi [ghidul pentru Windows](../README.md).
+**T07 include alegerea modelului și regulile DKV5 și DKV1.** Următorul pas este verificarea unui order autorizat din fiecare categorie. Vezi [ghidul pentru Windows](../README.md).
 
 ## Ce deschizi
 
@@ -12,7 +12,7 @@
 
 | Etapă | Rezultat |
 |---|---|
-| T00–T01 | Modele Python, reguli Toyota, contract HTTP 0.7 și client TypeScript. |
+| T00–T01 | Modele Python, reguli Toyota, contract HTTP 0.8 și client TypeScript. |
 | T02 | Import PDF și plan de recunoaștere. |
 | T03 | Comparație cu originalul, ciornă, verificarea fiecărui order, control de revizie. |
 | T04 | Rezumat și confirmare explicită. Repetarea aceleiași confirmări întoarce aceleași ID-uri. |
@@ -27,6 +27,10 @@
 3. Compară fiecare câmp cu originalul înainte de a edita ciorna. Urmărește mai ales scrisul din colțuri, minutele scrise mic, zerourile inițiale și GEF 1 / GEF 2. „Check” fără oră rămâne fără oră. O oră anulată nu declanșează acțiuni.
 4. Dacă greșește, notează local tipul greșelii și numărul rubricilor evaluate. Pentru dezvoltare, descrie un exemplu fictiv cu aceeași structură. Păstrează separat alte ordere pentru a verifica dacă ajustările funcționează pe documente noi.
 5. Salvează ciorna și redeschide PDF-ul în același mod. Verifică persistența corecturii, păstrarea citirii inițiale și lipsa unei noi trimiteri automate. **Confirmă importul** numai la decizia dispecerului.
+
+### Proba DKV5 și DKV1
+
+Testează pe pagini încă neanalizate. La **Zagruzka**, compară locul și ora scrisă de mână la prima încărcare, în ordinea traseului. La **Dostavka**, verifică livrarea la TMMF și ora scrisă în antet, de obicei sus în stânga. Folosește **Vezi originalul** pentru pagina sursă. Un schimb de șofer poate apărea în **Remarci**. La redeschidere se refolosește citirea salvată.
 
 ## Verificări tehnice fără cost API
 

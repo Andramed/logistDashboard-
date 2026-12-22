@@ -26,6 +26,7 @@ export const tasks = {
 };
 export const roles = {
   appointment: "Programare",
+  arrival: "Sosire",
   eta: "ETA",
   actual: "Ora efectivă",
   check: "Verificare",
@@ -33,6 +34,9 @@ export const roles = {
   deadline: "Până la",
   unknown: "Oră fără tip",
 };
+export function isCorner(a: Pick<ActionDraft, "origin">) {
+  return a.origin === "corner" || a.origin === "upper_left";
+}
 export function when(a: ActionDraft | Stage) {
   return [
     a.date,

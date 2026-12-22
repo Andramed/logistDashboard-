@@ -1,3 +1,4 @@
+import { Dispatch } from "./Dispatch";
 import { count, Receipt } from "./Summary";
 import { tasks, trailer, when } from "./reviewModel";
 import { lazy, Suspense } from "react";
@@ -127,29 +128,33 @@ function Results({ job }: { job: Job }) {
                 </div>
               ))}
             </div>
-            {job.mode === "private" && order.decision !== "exclude" && (
-              <div className="orderNotes">
-                {op?.stages.length ? (
-                  op.stages.map((stage) => (
-                    <div key={stage.action_index}>
-                      <small>
-                        Instrucțiune din colț · {tasks[stage.task]} ·{" "}
-                        {when(stage)}
-                      </small>
-                      {order.actions[stage.action_index]?.note ||
-                        "Verifică scrisul în original"}
-                    </div>
-                  ))
-                ) : (
-                  <small>
-                    Verifică instrucțiunile și programul în original.
-                  </small>
-                )}
-                {op?.stop_times_suppressed && (
-                  <small>Orele din programul de jos sunt anulate.</small>
-                )}
-              </div>
-            )}
+            {job.mode === "private" &&
+              order.decision !== "exclude" &&
+              (op?.dkv_dispatch ? (
+                <Dispatch order={order} operation={op} />
+              ) : (
+                <div className="orderNotes">
+                  {op?.stages.length ? (
+                    op.stages.map((stage) => (
+                      <div key={stage.action_index}>
+                        <small>
+                          Instrucțiune din colț · {tasks[stage.task]} ·{" "}
+                          {when(stage)}
+                        </small>
+                        {order.actions[stage.action_index]?.note ||
+                          "Verifică scrisul în original"}
+                      </div>
+                    ))
+                  ) : (
+                    <small>
+                      Verifică instrucțiunile și programul în original.
+                    </small>
+                  )}
+                  {op?.stop_times_suppressed && (
+                    <small>Orele din programul de jos sunt anulate.</small>
+                  )}
+                </div>
+              ))}
           </article>
         );
       })}

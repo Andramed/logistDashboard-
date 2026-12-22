@@ -103,7 +103,7 @@ def spec():
     op('post','/imports/{id}/recognize','startRecognition',{202:('Prelucrare','Job')},'Start')
     op('put','/imports/{id}/draft','saveDraft',ok,'Update')
     op('post','/imports/{id}/confirm','confirmImport',ok,'Confirm')
-    return {'openapi':'3.1.0','info':{'title':'Toyota OCR','version':'0.7.0','description':'Demo și OCR Windows rămân locale. Lansarea privată cere X-Toyota-Session. Numai mode=private cu approve_external=true și pagini explicite poate apela OpenAI.'},
+    return {'openapi':'3.1.0','info':{'title':'Toyota OCR','version':'0.8.0','description':'Demo și OCR Windows rămân locale. Lansarea privată cere X-Toyota-Session. Numai mode=private cu approve_external=true și pagini explicite poate apela OpenAI.'},
             'servers':[{'url':'http://127.0.0.1:8765'}],'paths':paths,'components':{'schemas':defs}}
 
 if __name__=='__main__':

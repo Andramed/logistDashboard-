@@ -182,6 +182,26 @@ test("OpenAI · verificare, previzualizare, consimțământ, corecție și înc�
   await expect(page.locator("canvas")).toBeVisible();
   const fleet = page.getByLabel("Nr. de bord", { exact: true });
   await expect(fleet).toHaveValue("9000");
+  const stage = page.getByRole("group", { name: "Sarcina DKV" });
+  await expect(stage).toContainText("DKV509");
+  await expect(stage).toContainText("Dostavka");
+  await expect(stage).toContainText("TMMF");
+  await expect(stage).toContainText("ETA 00:30");
+  await expect(stage).toContainText("Sus în stânga");
+  await expect(stage).not.toContainText("23:40");
+  await expect(
+    stage.getByRole("button", { name: "Vezi originalul · pag. 3" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Original · Доставка ETA 00³⁰", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByLabel("Ora de sosire la TMMF", { exact: true }),
+  ).toHaveValue("00:30");
+  await page.screenshot({
+    path: test.info().outputPath("dkv-livrare.png"),
+    fullPage: true,
+  });
   const readings = page.locator(".initialReadings");
   await readings.locator("summary").click();
   await expect(readings).toContainText("Доставка ETA 00³⁰");
@@ -339,4 +359,116 @@ test("OpenAI · verificare și confirmare locală explicită, fără o nouă ana
   await upload(page, 1);
   await expect(page.locator(".receipt code")).toHaveText(id!);
   await expect(send(page)).toHaveCount(0);
+});
+
+test("OpenAI · DKV1, 23 de pagini, prima încărcare și corectarea orei", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 981, height: 735 });
+  let requests = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/recognize")) requests++;
+  });
+  await start(page);
+  await button(page, "Verifică accesul").click();
+  await page
+    .getByRole("combobox", { name: "Model OpenAI" })
+    .selectOption("gpt-6.2-sol");
+  await upload(page, 23);
+  await consent(page).check();
+  await send(page).click();
+  const result = page.getByRole("group", { name: "Sarcina DKV" });
+  await expect(result).toContainText("DKV103");
+  await expect(result).toContainText("Zagruzka");
+  await expect(result).toContainText("Depozit Nord");
+  await expect(result).toContainText("23:30");
+  await expect(page.locator("article")).not.toContainText(
+    "Orele din programul de jos sunt anulate",
+  );
+  await button(page, "Verifică orderele").click();
+  await expect(result).toBeInViewport();
+  await expect(result).not.toContainText("01:00");
+  const tools = page.getByText("Organizează paginile · 22 neatribuite");
+  await expect(tools).toBeVisible();
+  await expect(button(page, "Pagina neatribuită 2")).toBeHidden();
+  await page.screenshot({
+    path: test.info().outputPath("dkv-prima-incarcare.png"),
+    fullPage: true,
+  });
+  await button(page, "Vezi originalul · pag. 1").click();
+  await expect(page.locator(".scan canvas")).toBeVisible();
+  await button(page, "Date").click();
+  await expect(result).toBeVisible();
+  await tools.click();
+  await expect(button(page, "Pagina neatribuită 2")).toBeVisible();
+  await tools.click();
+  await result.locator("summary").click();
+  await expect(result.getByText(/Schimb șofer/)).toBeVisible();
+  await result.locator("summary").click();
+  await button(page, "Include").click();
+  const arrival = page.getByLabel("Ora primei încărcări", { exact: true });
+  await expect(arrival).toHaveValue("23:30");
+  await expect(
+    page.getByLabel("Locul primei încărcări", { exact: true }),
+  ).toHaveValue("Depozit Nord");
+  await arrival.fill("");
+  await button(page, "Salvează ciorna").click();
+  await expect(result).toContainText("Fără oră");
+  await expect(result).toContainText("Verifică prima încărcare");
+  await expect(
+    page.getByText(/Verifică ora scrisă cu pixul la prima încărcare/),
+  ).toBeVisible();
+  await arrival.fill("23:45");
+  await button(page, "Salvează ciorna").click();
+  await expect(result).toContainText("23:45");
+  const readings = page.locator(".initialReadings");
+  await readings.locator("summary").click();
+  await expect(readings).toContainText("23³⁰");
+  await expect(readings).not.toContainText("23:45");
+  await page.reload();
+  await button(page, "Verifică orderele").click();
+  await expect(result).toContainText("23:45");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(result).toBeInViewport();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.screenshot({
+    path: test.info().outputPath("dkv-telefon.png"),
+    fullPage: true,
+  });
+  expect(requests).toBe(1);
+});
+
+test("OpenAI · DKV pe două pagini, ora tipărită rămâne inactivă", async ({
+  page,
+}) => {
+  await start(page);
+  await button(page, "Verifică accesul").click();
+  await page
+    .getByRole("combobox", { name: "Model OpenAI" })
+    .selectOption("gpt-6.2-sol");
+  await upload(page, 7);
+  await button(page, "Pagina 6").click();
+  await consent(page).check();
+  await send(page).click();
+  await button(page, "Verifică orderele").click();
+  const result = page.getByRole("group", { name: "Sarcina DKV" });
+  await expect(result).toContainText("Depozit Nord");
+  await expect(result).toContainText("Fără oră");
+  await expect(result).not.toContainText("23:30");
+  await button(page, "Vezi originalul · pag. 6").click();
+  await expect(page.locator(".scan .tools")).toContainText("6 / 7");
+  const arrival = page.getByLabel("Ora primei încărcări", { exact: true });
+  await expect(arrival).toHaveValue("");
+  await page
+    .getByLabel("Locul primei încărcări", { exact: true })
+    .fill("Depozit Nord A");
+  await button(page, "Salvează ciorna").click();
+  await expect(result).toContainText("Depozit Nord A");
+  await expect(result).toContainText("Fără oră");
+  await arrival.fill("00:15");
+  await button(page, "Salvează ciorna").click();
+  await expect(result).toContainText("Sosire 00:15");
+  await expect(result).not.toContainText("23:30");
 });

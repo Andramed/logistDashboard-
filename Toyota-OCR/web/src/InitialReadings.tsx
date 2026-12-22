@@ -26,11 +26,13 @@ function entries(order: Order): Entry[] {
     rows.push(["Antet · " + code.label, code.reading]);
   for (const [i, action] of order.actions.entries()) {
     const label =
-      (action.origin === "corner"
-        ? "Colț"
-        : action.origin === "body"
-          ? "Mai jos"
-          : "Notă") +
+      (action.origin === "upper_left"
+        ? "Sus în stânga"
+        : action.origin === "corner"
+          ? "Colț"
+          : action.origin === "body"
+            ? "Mai jos"
+            : "Notă") +
       " " +
       (i + 1);
     rows.push(
@@ -50,7 +52,7 @@ function entries(order: Order): Entry[] {
     );
   }
   for (const ref of order.references) rows.push(["Referință", ref]);
-  for (const note of order.notes) rows.push(["Observație", note]);
+  for (const note of order.notes) rows.push(["Remarcă", note]);
   return rows.filter(([, item]) => item.quality !== "missing");
 }
 
