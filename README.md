@@ -10,7 +10,8 @@ Un **order** este documentul de transport. Poate ocupa mai multe pagini. Pe o pa
 4. Apasă **Verifică accesul**. La succes apare **Acces la model verificat**. Alege din **Model OpenAI**. Aplicația pornește cu GPT-5.4 și afișează variantele generale GPT-6 acceptate pe care le listează proiectul tău. Verificarea cere doar lista de modele, fără documente. Soldul și permisiunea de generare se verifică separat.
 5. Apasă **Alege PDF**. Alege un PDF pe care ai voie să îl trimiți proiectului tău OpenAI. Pentru prima probă, selectează **o singură pagină cu un order complet**. Prima pagină este preselectată. O poți deselecta. Deschide **Vezi imaginile**.
 6. Verifică ce este vizibil, proiectul privat și posibilul cost API. Dacă ești de acord, bifează acordul și apasă **Trimite la OpenAI · 1 pagină**. Abia atunci pleacă imaginea. Lasă aplicația să termine.
-7. În rezultate verifică **Consum raportat de OpenAI**, numărul paginilor analizate și propunerile. Deschide **Verifică orderele** și apoi **Ce a citit OpenAI**. Compară textul, calitatea propusă și interpretarea cu pagina indicată înainte să corectezi. Pentru prima probă te poți opri după **Salvează ciorna**.
+7. După o analiză cu ordere noi se deschide automat primul order nou. Compară pagina originală cu linia, sarcina, locul, ora, camionul și remorcile. Dacă sunt corecte, apasă **Acceptă orderul**. Decizia se salvează în ciornă și treci la următorul order de verificat.
+8. Deschide **Ce a citit OpenAI** pentru textul inițial și pagina sursă. La **Import** vezi paginile analizate și **Consum raportat de OpenAI**. Folosește **Verifică orderele** ca să revii la verificare sau să reiei o ciornă mai veche.
 
 **Important pentru documente reale.** Folosește un proiect API autorizat de companie, cu [partajarea voluntară dezactivată](https://platform.openai.com/settings/organization/data-controls/sharing). Tot ce este vizibil în imaginea paginii, inclusiv datele de contact și tarifele, ajunge la OpenAI. Pregătește o copie anonimizată când este necesar. Alegerea fișierului și previzualizarea rămân locale. După acord, serverul trimite imaginile pentru numărarea tokenilor și, dacă bugetul permite, pentru recunoaștere. Aplicația cere `store=false`. Se aplică politica de păstrare a datelor din proiectul tău.
 
@@ -43,16 +44,18 @@ Aplicația caută mai întâi linia completă, inclusiv cifrele adăugate de mâ
 
 **Vezi originalul** deschide pagina sursă. „До 4³⁰” înseamnă **Până la 04:30**. „ETA” rămâne estimare. Dacă ora de sosire lipsește sau e neclară, verifică imaginea și completează ora în format HH:MM. Schimbul de șofer și alte însemnări secundare apar la **Remarci**. Folosește **Salvează ciorna** după corecturi.
 
-**Organizează paginile** deschide lista paginilor neatribuite. De exemplu, după analiza primei pagini din 23, restul de 22 pot rămâne neatribuite. Pentru a continua citirea, folosește **Import → Analizează alte pagini**. Atribuie manual o pagină unui order doar dacă ești sigur că îi aparține.
+Dacă ai analizat prima pagină din 23 și ai verificat orderul, apasă **Analizează alte pagini · 22**. Selectează doar paginile următoarei analize și aprobă trimiterea. Folosește **Organizează paginile** doar pentru a verifica sau a schimba legăturile dintre pagini și ordere. Atribuie manual o pagină unui order numai dacă ești sigur că îi aparține.
 
 Redeschiderea unui import vechi în curs de verificare recalculează interpretarea din datele salvate, fără trimitere la OpenAI. Dacă o oră nu a fost citită atunci, o poți completa manual. Pentru a testa citirea cu instrucțiunile noi, alege o pagină autorizată, încă neanalizată, cu un order complet. O nouă trimitere poate avea cost API.
 
 ## Continuă importul și salvează
 
 - PDF-ul poate avea 1–100 de pagini, maximum 10 MiB, fără parolă. Poți selecta **1–3 pagini pe trimitere**. Alege împreună paginile unui order. Pentru mai multe pagini, verifică legăturile manual. În **Organizează orderele** poți separa, reuni sau reordona propunerile.
-- Pentru continuare, apasă **Salvează ciorna**, apoi **Import** și **Analizează alte pagini**. Paginile analizate cu succes și cele atribuite manual sunt scoase din selecție. O selecție nouă cere un acord nou. Pentru pagini neatribuite folosește **Adaugă la orderul …** sau **Order nou pe pag. …**.
-- Pentru fiecare order alege **Include** sau **Exclude** și apasă **Am verificat orderul**. Acest marcaj verifică decizia de import. Sarcina „Check” din tură rămâne separată. O corecție anulează verificarea respectivă. Reorganizarea sau redeschiderea impune reverificarea deciziilor.
-- Salvează ciorna, apoi deschide **Rezumat**. Revino la câmpurile cu erori. Acceptă avertismentele după ce ai consultat originalul. **Confirmă importul** numai după ce ai terminat toate paginile. Confirmarea închide importul și salvează local doar orderele incluse. Nu pornește alerte și nu contactează șoferii.
+- Când mai ai pagini de analizat, apasă **Analizează alte pagini** după ultima decizie sau revino la **Import**. Paginile deja analizate sau atribuite manual sunt scoase din selecție. Fiecare trimitere cere un acord nou.
+- **Acceptă orderul** îl include și marchează decizia ca verificată după salvare. **Ignoră orderul** îl exclude și păstrează ciorna. **Necesită verificare** lasă decizia deschisă. Pentru a reveni, folosește **Revino** sau alege orderul din listă. Poți folosi **Schimbă decizia** până la confirmarea finală.
+- Dacă găsești o eroare, deschide **Corectează datele**, editează și apasă **Salvează ciorna**. Verifică noua interpretare și decide din nou. O corecție anulează verificarea orderului modificat. Sarcina „Check” din tură rămâne separată.
+- Când adaugi pagini în aceeași filă, se păstrează verificările orderelor neschimbate. După reorganizare sau reîncărcare, verifică din nou deciziile.
+- Când toate paginile sunt atribuite și toate deciziile sunt verificate, se deschide **Rezumat** dacă ai acceptat cel puțin un order și nu există erori blocante. Îl poți deschide și manual. Citește avertismentele, compară citirile grupate pe order cu originalul și bifează acordul. Apasă **Confirmă importul** numai după ce ai terminat toate paginile. Se închide importul și se salvează local doar orderele acceptate. Nu pornesc alerte și nu sunt contactați șoferii.
 - După reîncărcare sau repornire, alege același PDF în același mod pentru a redeschide importul. Nu se repetă automat trimiterea la OpenAI. La un conflict între file, verifică diferențele înainte de a încărca versiunea nouă sau de a înlocui o ciornă.
 
 ## Cheie, buget și erori

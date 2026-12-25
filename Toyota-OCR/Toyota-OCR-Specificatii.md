@@ -106,16 +106,16 @@ Interfața React și TypeScript folosește ruta /toyota/import și contractul HT
 
 ### Ecranul B · Verificare
 
-Ecran desktop cu temă întunecată și contrast bun. La 1440 px, rezervă aproximativ 240 px listei, 55% din rest scanării și 45% formularului. Sub 1024 px folosește un selector de order și două file, „Original” și „Date”. Păstrează câmpul activ când utilizatorul comută.
+Ecran desktop cu temă întunecată și contrast bun. La 1440 px, rezervă aproximativ 240 px listei, 55% din rest scanării și 45% formularului. În modul OpenAI ascunde lista pentru un singur order. La 820–1179 px păstrează originalul și datele alături și folosește un selector pentru mai multe ordere. Sub 820 px, folosește filele „Original” și „Date”. Pentru Demo și Windows păstrează pragul de 1024 px. Păstrează câmpul activ la comutare.
 
 | Zonă | Conținut și comportament |
 |---|---|
-| Lista orderelor | Companie și număr de bord, linie, remorcă sau remorci, etape, oră sau „Fără oră”, pagini și decizie. Separă orderele cu sarcina Check de problemele tehnice de citire OCR. Filtre pentru De decis, Incluse, Excluse și De verificat. Contoare separate pentru pagini și ordere. |
+| Lista orderelor | Companie și număr de bord, linie, remorcă sau remorci, etape, oră sau „Fără oră”, pagini și decizie. Separă orderele cu sarcina Check de problemele tehnice de citire OCR. În modul OpenAI filtrează după De verificat, Acceptate, Ignorate și Sarcină Check. În Demo și Windows păstrează filtrele De decis, Incluse, Excluse și De verificat. Contoare separate pentru pagini și ordere. |
 | Original | Vizualizator PDF local, pagina curentă, zoom, rotire vizuală, navigare și scurtătura „Vezi antetul”. Pentru antet deschide zona superioară a paginii, cu imaginea color. Pentru date afișează pagina sursă. Nu desena contururi deduse de model fără coordonate reale. |
 | Date | La DKV5 și DKV1 arată linia, sarcina, locul și ora înainte de „Organizează paginile”. Păstrează nota din colț, identificatorii, punctele și observațiile. La focalizare afișează textul original și pagina. Sugestiile incerte se disting prin iconă și cuvânt, nu doar prin culoare. |
-| Decizie | „Include”, „Exclude”, „Lasă de decis”. Excluderea păstrează orderul și poate fi anulată înainte de confirmare. |
+| Decizie | În modul OpenAI, „Acceptă orderul” și „Ignoră orderul” salvează decizia în ciornă și marchează verificarea numai după răspunsul valid al serverului. „Necesită verificare” lasă decizia deschisă. În Demo și Windows rămân „Include”, „Exclude” și „Lasă de decis”. Orice decizie poate fi schimbată înainte de confirmare. |
 | Corecturi | Editează numai `draft`. Arată „Modificat” și „Restabilește valoarea citită”. Permite adăugare, separare, reunire și reordonare cu previzualizarea paginilor afectate. |
-| Subsol | „Salvează ciorna”, „Am verificat orderul”, „Următoarea problemă”, „Rezumat”. Avertizează la părăsirea paginii dacă sunt modificări nesalvate. |
+| Subsol | În modul OpenAI arată deciziile sau „Salvează ciorna” când sunt corecturi nesalvate. După ultima decizie arată „Analizează alte pagini” pentru paginile încă disponibile. Când nu sunt pagini neatribuite sau erori blocante și există un order acceptat, deschide rezumatul. În Demo și Windows păstrează „Salvează ciorna”, „Am verificat orderul”, „Următoarea problemă”, „Rezumat”. Avertizează la părăsirea paginii dacă sunt modificări nesalvate. |
 
 **Afișarea datelor Toyota**
 
@@ -130,7 +130,8 @@ Ecran desktop cu temă întunecată și contrast bun. La 1440 px, rezervă aprox
 
 **Reguli de interacțiune**
 
-- După o modificare, anulează confirmarea acelui order. După separare, unire sau schimbare de ordine, invalidează toate verificările bazate pe indicii listei. Actualizează legăturile cu opririle sau cere reasociere.
+- În modul OpenAI deschide primul order nou după analiza unei selecții. La o decizie validă, avansează la următorul order neverificat. Păstrează marcajele în memorie în aceeași filă și la adăugarea de pagini doar pentru ordere neschimbate, cu aceleași origini și interpretări. Nu confirma automat importul.
+- După o modificare, anulează verificarea acelui order. După separare, unire sau schimbare de ordine, invalidează toate verificările bazate pe indicii listei. Actualizează legăturile cu opririle sau cere reasociere.
 - Un order exclus trebuie și el verificat ca decizie. Nu există „Confirmă tot” fără verificarea orderelor. Păstrează navigarea din tastatură, etichete și focus vizibil. Enter într-un câmp nu importă lotul.
 - Afișează șirurile primite drept text simplu. Nu activa HTML, linkuri, scripturi PDF sau resurse încărcate din document. Nu stoca PDF-ul ori ciorna în localStorage, analytics sau consola aplicației.
 - Dacă schema nu poate distinge două operațiuni, păstrează ambele citiri, arată „De verificat” și lasă utilizatorul să le asocieze. Pentru ora fără dată, nu alege implicit data curentă.

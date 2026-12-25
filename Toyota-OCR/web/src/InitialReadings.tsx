@@ -1,3 +1,4 @@
+import { ScanText } from "lucide-react";
 import type { Order, Reading } from "./api/contract";
 
 type Entry = [string, Reading];
@@ -53,7 +54,12 @@ function entries(order: Order): Entry[] {
   }
   for (const ref of order.references) rows.push(["Referință", ref]);
   for (const note of order.notes) rows.push(["Remarcă", note]);
-  return rows.filter(([, item]) => item.quality !== "missing");
+  return rows.filter(
+    ([, item]) =>
+      item.quality !== "missing" ||
+      item.source === "mixed" ||
+      item.source === "handwritten",
+  );
 }
 
 export function InitialReadings({
@@ -66,7 +72,14 @@ export function InitialReadings({
   if (!orders.length) return null;
   return (
     <details className="initialReadings">
-      <summary>Ce a citit OpenAI ▾</summary>
+      <summary>
+        <ScanText /> Ce a citit OpenAI
+        {orders.some((order) =>
+          entries(order).some(
+            ([, r]) => r.quality === "uncertain" || r.quality === "illegible",
+          ),
+        ) && <small className="unclearReadings">Citiri neclare</small>}
+      </summary>
       <p>
         Citiri inițiale, înainte de corecturi. Selectează un câmp pentru pagina
         sursă. Orele de aici includ și programul anulat.
@@ -88,9 +101,12 @@ export function InitialReadings({
               }}
             >
               <span>
-                {name} · pag. {r.page}
+                {name}
+                {r.page && " · pag. " + r.page}
               </span>
-              <strong>{r.raw || "Ilizibil"}</strong>
+              <strong>
+                {r.raw || (r.quality === "missing" ? "Lipsă" : "Ilizibil")}
+              </strong>
               <small>
                 {sources[r.source]} · {qualities[r.quality]}
                 {r.value &&

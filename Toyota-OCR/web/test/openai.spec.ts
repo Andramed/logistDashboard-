@@ -11,6 +11,9 @@ const button = (page: Page, name: string | RegExp) =>
 const consent = (page: Page) =>
   page.getByRole("checkbox", { name: /Am dreptul/ });
 const send = (page: Page) => button(page, /Trimite la OpenAI/);
+const correct = (page: Page) =>
+  page.getByText("Corectează datele", { exact: true }).click();
+const acceptOrder = (page: Page) => button(page, "Acceptă orderul");
 
 function pdf(n: number) {
   const python =
@@ -181,7 +184,8 @@ test("OpenAI · verificare, previzualizare, consimțământ, corecție și înc�
   await review.click();
   await expect(page.locator("canvas")).toBeVisible();
   const fleet = page.getByLabel("Nr. de bord", { exact: true });
-  await expect(fleet).toHaveValue("9000");
+  await expect(fleet).toBeHidden();
+  await expect(page.locator(".orderIdentity")).toContainText("LTM9000");
   const stage = page.getByRole("group", { name: "Sarcina DKV" });
   await expect(stage).toContainText("DKV509");
   await expect(stage).toContainText("Dostavka");
@@ -192,12 +196,15 @@ test("OpenAI · verificare, previzualizare, consimțământ, corecție și înc�
   await expect(
     stage.getByRole("button", { name: "Vezi originalul · pag. 3" }),
   ).toBeVisible();
+  await correct(page);
+  await expect(fleet).toHaveValue("9000");
   await expect(
     page.getByText("Original · Доставка ETA 00³⁰", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByLabel("Ora de sosire la TMMF", { exact: true }),
   ).toHaveValue("00:30");
+  await correct(page);
   await page.screenshot({
     path: test.info().outputPath("dkv-livrare.png"),
     fullPage: true,
@@ -208,12 +215,15 @@ test("OpenAI · verificare, previzualizare, consimțământ, corecție și înc�
   await expect(readings).toContainText("Interpretat 00:30");
   await expect(readings).toContainText("Scris de mână");
   await readings.locator("summary").click();
+  await correct(page);
   await fleet.fill("007");
-  await button(page, "Include").click();
+  await expect(page.locator(".evidence")).toContainText("Nr. de bord");
   await button(page, "Salvează ciorna").click();
   await expect(page.getByText(/Ciornă salvată/)).toBeVisible();
-  await button(page, "Import").click();
+  await acceptOrder(page).click();
+  await expect(page.locator(".decisionTag")).toHaveText("Acceptat");
   await button(page, /Analizează alte pagini/).click();
+  await expect(consent(page)).not.toBeChecked();
   await expect(button(page, "Pagina 3")).toHaveCount(0);
   await expect(model).toHaveValue("gpt-6.3-astra");
   await expect(page.locator(".aiUsage")).toContainText("gpt-6.3-astra");
@@ -221,12 +231,18 @@ test("OpenAI · verificare, previzualizare, consimțământ, corecție și înc�
   await expect(consent(page)).not.toBeChecked();
   await consent(page).check();
   await send(page).click();
+  await expect(page.locator(".orderKicker")).toContainText("Orderul 2");
+  await expect(page.locator(".reviewProgress")).toContainText("1 din 2");
+  await button(page, "Import").click();
   await expect(
     page.getByText(/Pagini analizate de OpenAI · 2 din 5/),
   ).toBeVisible();
   await expect(page.locator("article")).toHaveCount(2);
   await expect(page.locator(".aiUsage")).toContainText("gpt-5.4-2026-03-05");
   await review.click();
+  await expect(page.locator(".orderKicker")).toContainText("Orderul 2");
+  await page.locator(".sheet").first().click();
+  await correct(page);
   await expect(fleet).toHaveValue("007");
   await readings.locator("summary").click();
   await expect(readings).toContainText("LTM 9000");
@@ -343,11 +359,19 @@ test("OpenAI · verificare și confirmare locală explicită, fără o nouă ana
   await upload(page, 1);
   await consent(page).check();
   await send(page).click();
-  await button(page, "Verifică orderele").click();
-  await button(page, "Include").click();
-  await button(page, "Am verificat orderul").click();
-  await button(page, "Salvează ciorna").click();
-  await expect(page.getByText(/Ciornă salvată/)).toBeVisible();
+  await expect(acceptOrder(page)).toBeInViewport();
+  await expect(button(page, "Am verificat orderul")).toHaveCount(0);
+  await expect(button(page, "Salvează ciorna")).toHaveCount(0);
+  await acceptOrder(page).click();
+  await expect(
+    page.getByRole("heading", { name: "Rezumat import Toyota" }),
+  ).toBeVisible();
+  await expect(page.getByText(/Decizii verificate · 1 din 1/)).toBeVisible();
+  await expect(page.locator(".orderRow")).toContainText("Acceptat");
+  const sources = button(page, /Orderul 1 · \d+ citiri de verificat/);
+  await expect(sources).toHaveCount(1);
+  await sources.click();
+  await expect(page.locator(".initialReading").first()).toBeVisible();
   await button(page, "Rezumat").click();
   const confirm = button(page, "Confirmă importul · 1 order");
   await expect(confirm).toBeDisabled();
@@ -382,10 +406,11 @@ test("OpenAI · DKV1, 23 de pagini, prima încărcare și corectarea orei", asyn
   await expect(result).toContainText("Zagruzka");
   await expect(result).toContainText("Depozit Nord");
   await expect(result).toContainText("23:30");
-  await expect(page.locator("article")).not.toContainText(
+  await expect(result).not.toContainText(
     "Orele din programul de jos sunt anulate",
   );
-  await button(page, "Verifică orderele").click();
+  await expect(acceptOrder(page)).toBeInViewport();
+  await expect(page.locator(".scan canvas")).toBeInViewport();
   await expect(result).toBeInViewport();
   await expect(result).not.toContainText("01:00");
   const tools = page.getByText("Organizează paginile · 22 neatribuite");
@@ -397,7 +422,6 @@ test("OpenAI · DKV1, 23 de pagini, prima încărcare și corectarea orei", asyn
   });
   await button(page, "Vezi originalul · pag. 1").click();
   await expect(page.locator(".scan canvas")).toBeVisible();
-  await button(page, "Date").click();
   await expect(result).toBeVisible();
   await tools.click();
   await expect(button(page, "Pagina neatribuită 2")).toBeVisible();
@@ -405,7 +429,9 @@ test("OpenAI · DKV1, 23 de pagini, prima încărcare și corectarea orei", asyn
   await result.locator("summary").click();
   await expect(result.getByText(/Schimb șofer/)).toBeVisible();
   await result.locator("summary").click();
-  await button(page, "Include").click();
+  await acceptOrder(page).click();
+  await expect(page.locator(".decisionTag")).toHaveText("Acceptat");
+  await correct(page);
   const arrival = page.getByLabel("Ora primei încărcări", { exact: true });
   await expect(arrival).toHaveValue("23:30");
   await expect(
@@ -418,6 +444,7 @@ test("OpenAI · DKV1, 23 de pagini, prima încărcare și corectarea orei", asyn
   await expect(
     page.getByText(/Verifică ora scrisă cu pixul la prima încărcare/),
   ).toBeVisible();
+  await correct(page);
   await arrival.fill("23:45");
   await button(page, "Salvează ciorna").click();
   await expect(result).toContainText("23:45");
@@ -452,13 +479,13 @@ test("OpenAI · DKV pe două pagini, ora tipărită rămâne inactivă", async (
   await button(page, "Pagina 6").click();
   await consent(page).check();
   await send(page).click();
-  await button(page, "Verifică orderele").click();
   const result = page.getByRole("group", { name: "Sarcina DKV" });
   await expect(result).toContainText("Depozit Nord");
   await expect(result).toContainText("Fără oră");
   await expect(result).not.toContainText("23:30");
   await button(page, "Vezi originalul · pag. 6").click();
   await expect(page.locator(".scan .tools")).toContainText("6 / 7");
+  await correct(page);
   const arrival = page.getByLabel("Ora primei încărcări", { exact: true });
   await expect(arrival).toHaveValue("");
   await page
@@ -467,8 +494,209 @@ test("OpenAI · DKV pe două pagini, ora tipărită rămâne inactivă", async (
   await button(page, "Salvează ciorna").click();
   await expect(result).toContainText("Depozit Nord A");
   await expect(result).toContainText("Fără oră");
+  await correct(page);
   await arrival.fill("00:15");
   await button(page, "Salvează ciorna").click();
   await expect(result).toContainText("Sosire 00:15");
   await expect(result).not.toContainText("23:30");
+});
+
+test("Verificare rapidă · o eroare de salvare nu validează, iar dublul clic decide o singură dată", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 981, height: 735 });
+  let saves = 0,
+    confirms = 0,
+    recognitions = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/recognize")) recognitions++;
+    if (r.url().endsWith("/confirm")) confirms++;
+  });
+  await page.route("**/draft", async (route) => {
+    saves++;
+    if (saves === 1)
+      await route.fulfill({
+        status: 503,
+        json: { code: "OFFLINE", message: "Salvare întreruptă.", issues: [] },
+      });
+    else await route.continue();
+  });
+  await start(page);
+  await upload(page, 8);
+  await consent(page).check();
+  await send(page).click();
+  await acceptOrder(page).click();
+  await expect(page.getByRole("status")).toContainText("Salvare întreruptă.");
+  await expect(page.locator(".reviewProgress")).toContainText("0 din 1");
+  await expect(acceptOrder(page)).toBeEnabled();
+  await acceptOrder(page).evaluate((el) => {
+    (el as HTMLButtonElement).click();
+    (el as HTMLButtonElement).click();
+  });
+  await expect(page.locator(".decisionTag")).toHaveText("Acceptat");
+  expect(saves).toBe(2);
+  await button(page, "Schimbă decizia").click();
+  await button(page, "Ignoră orderul").click();
+  await expect(page.locator(".decisionTag")).toHaveText("Ignorat");
+  await button(page, "Rezumat").click();
+  await expect(button(page, /Confirmă importul/)).toBeDisabled();
+  await expect(page.getByText("Acceptă cel puțin un order.")).toBeVisible();
+  expect(saves).toBe(3);
+  expect(confirms).toBe(0);
+  expect(recognitions).toBe(1);
+});
+
+test("Verificare rapidă · două ordere, amânare, revenire și acceptare fără retrimitere", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 981, height: 735 });
+  const decisions: string[][] = [];
+  let recognitions = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/recognize")) recognitions++;
+    if (r.url().endsWith("/draft"))
+      decisions.push(
+        r
+          .postDataJSON()
+          .draft.orders.map((o: { decision: string }) => o.decision),
+      );
+  });
+  await start(page);
+  await upload(page, 9);
+  await consent(page).check();
+  await send(page).click();
+  await acceptOrder(page).click();
+  await button(page, /Analizează alte pagini/).click();
+  await expect(consent(page)).not.toBeChecked();
+  await consent(page).check();
+  await send(page).click();
+  const order = page.locator(".orderKicker");
+  await expect(order).toContainText("Orderul 2");
+  const select = page.getByRole("combobox", { name: "Alege orderul" });
+  await select.selectOption("0");
+  await button(page, "Schimbă decizia").click();
+  await button(page, "Necesită verificare").click();
+  await expect(order).toContainText("Orderul 2");
+  await expect(page.locator(".reviewProgress")).toContainText("0 din 2");
+  await expect(page.locator(".scan .tools")).toContainText("2 / 9");
+  await button(page, "Revino").click();
+  await expect(order).toContainText("Orderul 1");
+  await expect(order).toContainText("De verificat");
+  await expect(page.locator(".scan .tools")).toContainText("1 / 9");
+  await acceptOrder(page).click();
+  await expect(order).toContainText("Orderul 2");
+  await expect(page.locator(".reviewProgress")).toContainText("1 din 2");
+  await acceptOrder(page).dispatchEvent("click", { detail: 2 });
+  await expect(order).toContainText("De verificat");
+  await button(page, "Ignoră orderul").click();
+  await expect(page.locator(".reviewProgress")).toContainText("2 din 2");
+  await expect(button(page, /Analizează alte pagini · 7/)).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button(page, "Original").click();
+  await expect(page.locator(".scan canvas")).toBeInViewport();
+  await button(page, "Date").click();
+  await expect(order).toBeInViewport();
+  await button(page, "Rezumat").click();
+  await expect(page.locator(".orderRow").nth(0)).toContainText("Acceptat");
+  await expect(page.locator(".orderRow").nth(1)).toContainText("Ignorat");
+  await expect(button(page, "Confirmă importul · 1 order")).toBeDisabled();
+  expect(recognitions).toBe(2);
+  expect(decisions).toEqual([
+    ["include"],
+    ["pending", "pending"],
+    ["include", "pending"],
+    ["include", "exclude"],
+  ]);
+});
+
+test("Verificare rapidă · corectarea unei erori blocante și conflict de revizie", async ({
+  page,
+}) => {
+  await start(page);
+  await upload(page, 10);
+  await consent(page).check();
+  await send(page).click();
+  await correct(page);
+  const line = page.getByLabel("Linie", { exact: true });
+  await line.fill("");
+  await button(page, "Salvează ciorna").click();
+  await acceptOrder(page).click();
+  const fix = button(page, /Completează codul liniei/);
+  await expect(fix).toBeVisible();
+  await expect(page.locator(".reviewProgress")).toContainText("0 din 1");
+  await fix.click();
+  await expect(line).toBeFocused();
+  await line.fill("DKV5 09");
+  await button(page, "Salvează ciorna").click();
+  await expect(fix).toHaveCount(0);
+  await expect(page.locator(".reviewProgress")).toContainText("0 din 1");
+  await page.route(
+    "**/draft",
+    (r) =>
+      r.fulfill({
+        status: 409,
+        json: { code: "CONFLICT", message: "Conflict", issues: [] },
+      }),
+    { times: 1 },
+  );
+  await acceptOrder(page).click();
+  await expect(page.getByRole("alert")).toContainText("Conflict de revizie");
+  await expect(acceptOrder(page)).toBeDisabled();
+  await expect(page.locator(".reviewProgress")).toContainText("0 din 1");
+  page.once("dialog", (d) => d.accept());
+  await button(page, "Încarcă versiunea serverului").click();
+  await expect(acceptOrder(page)).toBeEnabled();
+  await acceptOrder(page).click();
+  await expect(page.locator(".decisionTag")).toHaveText("Acceptat");
+  await page.reload();
+  await button(page, "Verifică orderele").click();
+  await expect(page.locator(".reviewProgress")).toContainText("0 din 1");
+  await expect(acceptOrder(page)).toBeEnabled();
+});
+
+test("Verificare rapidă · pagini fără ordere, completare manuală pe mobil", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await start(page);
+  await upload(page, 11);
+  // Simulează o pagină fără niciun order în răspunsul de recunoaștere.
+  await page.route("**/imports/*", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const job = await response.json();
+    if (job.status === "review") {
+      job.draft.orders = [];
+      job.draft.source_orders = [];
+      job.draft.unassigned_pages = Array.from({ length: 11 }, (_, i) => i + 1);
+      job.extraction.orders = [];
+      job.operations = [];
+      job.issues = [
+        {
+          level: "block",
+          code: "NO_ORDERS",
+          path: "/orders",
+          message: "Adaugă un order.",
+        },
+      ];
+    }
+    return route.fulfill({ response, json: job });
+  });
+  await consent(page).check();
+  await send(page).click();
+  await button(page, "Verifică orderele").click();
+  await expect(page.getByText(/Nu am identificat ordere/)).toBeVisible();
+  await expect(button(page, "Rezumat")).toHaveCount(0);
+  await expect(acceptOrder(page)).toHaveCount(0);
+  await button(page, "Vezi pagina").click();
+  await expect(page.locator("canvas")).toBeVisible();
+  await button(page, "Date").click();
+  page.once("dialog", (d) => d.accept());
+  await button(page, "Order nou pe pag. 1").click();
+  await correct(page);
+  await page.getByLabel("Linie", { exact: true }).fill("CAP007");
+  await expect(button(page, "Salvează ciorna")).toBeVisible();
+  expect(errors).toEqual([]);
 });

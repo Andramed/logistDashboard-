@@ -1,6 +1,6 @@
 # Ordere Toyota · stadiul proiectului
 
-**T07 include alegerea modelului și regulile DKV5 și DKV1.** Următorul pas este verificarea unui order autorizat din fiecare categorie. Vezi [ghidul pentru Windows](../README.md).
+**T07 include alegerea modelului, regulile DKV5 și DKV1 și verificarea rapidă în modul OpenAI.** Vezi [ghidul pentru Windows](../README.md).
 
 ## Ce deschizi
 
@@ -23,10 +23,11 @@
 ## Cum verifici T07
 
 1. Folosește **Verifică accesul** în aplicație și alege din **Model OpenAI**. Lista include variantele generale GPT-6 recunoscute de aplicație și raportate de proiect. Confirmarea modelului nu verifică factura, drepturile de generare sau politica de partajare. Nu pune chei în chat sau în interfața web.
-2. Alege un PDF autorizat. Începe cu o pagină care conține un order complet. Verifică imaginea, aprobă costul posibil și apasă **Trimite la OpenAI · 1 pagină**. Verifică modelul și consumul raportat.
+2. Alege un PDF autorizat. Începe cu o pagină care conține un order complet. Verifică imaginea, aprobă costul posibil și apasă **Trimite la OpenAI · 1 pagină**. Primul order nou se deschide automat. Modelul și consumul rămân vizibile la **Import**.
 3. Compară fiecare câmp cu originalul înainte de a edita ciorna. Urmărește mai ales scrisul din colțuri, minutele scrise mic, zerourile inițiale și GEF 1 / GEF 2. „Check” fără oră rămâne fără oră. O oră anulată nu declanșează acțiuni.
 4. Dacă greșește, notează local tipul greșelii și numărul rubricilor evaluate. Pentru dezvoltare, descrie un exemplu fictiv cu aceeași structură. Păstrează separat alte ordere pentru a verifica dacă ajustările funcționează pe documente noi.
-5. Salvează ciorna și redeschide PDF-ul în același mod. Verifică persistența corecturii, păstrarea citirii inițiale și lipsa unei noi trimiteri automate. **Confirmă importul** numai la decizia dispecerului.
+5. Pentru un order corect folosește **Acceptă orderul**. Pentru o corecție, deschide **Corectează datele**, apasă **Salvează ciorna** după editare și verifică interpretarea înainte de acceptare. **Necesită verificare** amână decizia, iar **Ignoră orderul** îl exclude. **Confirmă importul** numai la decizia dispecerului.
+6. La redeschidere verifică persistența corecturilor și păstrarea citirii inițiale. Reîncărcarea cere reverificarea deciziilor, fără o nouă trimitere automată.
 
 ### Proba DKV5 și DKV1
 

@@ -67,8 +67,16 @@ export function Dispatch({
                       : "Ora din antet"}
                 </small>
                 <strong className={stage.time ? "knownTime" : "checkTime"}>
-                  {when(stage)}
+                  {when({ ...stage, date: null })}
                 </strong>
+                {stage.date && (
+                  <small className="dispatchDate">
+                    {stage.date.replace(
+                      /^(\d{4})-(\d{2})-(\d{2})$/,
+                      "$3.$2.$1",
+                    )}
+                  </small>
+                )}
               </div>
             </div>
             {missing && (loading || delivery) && (

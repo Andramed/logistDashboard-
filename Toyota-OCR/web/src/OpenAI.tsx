@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Sparkles,
   ShieldCheck,
@@ -239,6 +239,7 @@ type PickerProps = {
   budget?: Snapshot | null;
   busy: boolean;
   send: (pages: number[]) => void;
+  expandOnMount?: boolean;
 };
 export function PagePicker({
   job,
@@ -248,6 +249,7 @@ export function PagePicker({
   budget,
   busy,
   send,
+  expandOnMount = false,
 }: PickerProps) {
   const [approved, approve] = useState(false);
   const [preview, see] = useState(false);
@@ -256,8 +258,15 @@ export function PagePicker({
   );
   const [pages, choose] = useState<number[]>(available.slice(0, 1));
   const [expanded, expand] = useState(
-    job.status !== "review" || !!job.error_code,
+    expandOnMount || job.status !== "review" || !!job.error_code,
   );
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (expandOnMount) {
+      panel.current?.focus({ preventScroll: true });
+      panel.current?.scrollIntoView({ block: "start" });
+    }
+  }, [expandOnMount]);
   const max = settings.openai_max_pages!;
   const pool = budget?.pools.find((p) => p.group === plan.group);
   const ready =
@@ -279,7 +288,7 @@ export function PagePicker({
       </button>
     );
   return (
-    <div className="aiPlan">
+    <div className="aiPlan" ref={panel} tabIndex={-1}>
       <h2>
         <Sparkles />
         Pagini pentru OpenAI

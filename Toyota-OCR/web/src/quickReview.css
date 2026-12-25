@@ -1,0 +1,648 @@
+.review.quick {
+  width: min(1680px, 96%);
+  min-height: min(100dvh, 550px);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  --subtle: #9faec2;
+  --soft: #152233;
+}
+.quick .top {
+  min-height: 72px;
+  padding: 12px 0;
+  gap: 14px;
+  margin: 0;
+}
+.quick .top h1 {
+  font-size: 21px;
+}
+.quick .top label {
+  color: #a9bfdb;
+  border-color: var(--edge);
+  background: var(--soft);
+}
+.quick .top button,
+.quick .quietAction {
+  border-color: #304159;
+  background: #131e2e;
+  color: #d7e6f9;
+}
+.quick .reviewProgress {
+  display: grid;
+  gap: 6px;
+  margin-left: auto;
+  min-width: 130px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.quick .reviewProgress span {
+  color: #c3d2e4;
+  margin-left: 0;
+}
+.reviewProgress progress {
+  width: 100%;
+  height: 5px;
+  appearance: none;
+  border: none;
+  border-radius: 5px;
+  background: #253447;
+  overflow: hidden;
+}
+.reviewProgress progress::-webkit-progress-bar {
+  background: #253447;
+}
+.reviewProgress progress::-webkit-progress-value {
+  background: var(--mint);
+}
+.reviewProgress progress::-moz-progress-bar {
+  background: var(--mint);
+}
+.quick .workspace {
+  min-height: 0;
+  flex: 1;
+  height: auto;
+}
+.quick .rail .sheet {
+  box-shadow: none;
+}
+.quick .form {
+  padding: 20px;
+  scrollbar-gutter: stable;
+}
+.quick .orderKicker,
+.quick .orderIdentity,
+.quick .truckHeading,
+.quick .decisionTag,
+.quick .truckBadge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.quick .orderKicker {
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+.quick .decisionTag {
+  background: #332b1c;
+  border: 1px solid #5a4523;
+  border-radius: 24px;
+  color: #ffd48a;
+  font-size: 12px;
+  padding: 5px 10px;
+  gap: 6px;
+  flex: none;
+}
+.quick .decisionTag svg {
+  width: 14px;
+  height: 14px;
+}
+.quick .decisionTag.include {
+  background: #133733;
+  color: #69eed2;
+  border-color: #235950;
+}
+.quick .decisionTag.exclude {
+  background: #272b38;
+  color: #ced6e1;
+  border-color: #3b485b;
+}
+.quick .orderIdentity {
+  margin: 17px 0 14px;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.quick .orderIdentity > div {
+  min-width: 0;
+}
+.quick .truckBadge {
+  height: 41px;
+  width: 41px;
+  flex: none;
+  border-radius: 11px;
+  justify-content: center;
+  color: #8fe7d5;
+  background: #1b373c;
+}
+.quick .truckBadge svg {
+  width: 24px;
+  height: 24px;
+}
+.quick .orderIdentity small,
+.quick .orderRef {
+  font-size: 12px;
+  font-weight: 500;
+  margin: 0;
+  color: #aebfd3;
+  display: block;
+}
+.quick .orderIdentity strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 630;
+  color: #e3edf9;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.quick .orderIdentity h2 {
+  font-size: 22px;
+  margin: 2px 0 0;
+  font-weight: 670;
+  letter-spacing: -0.5px;
+  outline: none;
+  display: block;
+}
+.quick .orderRef {
+  margin-bottom: 12px;
+}
+.quick .dispatch {
+  background: #112934;
+  border: 1px solid #2b535d;
+  margin: 14px 0;
+}
+.quick .dispatchHead strong {
+  font-size: 18px;
+}
+.quick .dispatchBody {
+  margin: 16px 0 12px;
+  gap: 13px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+}
+.quick .dispatchBody strong {
+  display: block;
+  line-height: 1.45;
+  font-size: 16px;
+  margin-top: 3px;
+}
+.quick .dispatchBody .dispatchDate {
+  margin-top: 2px;
+  color: #cbd9e6;
+}
+.quick .dispatchBody .knownTime {
+  color: #9ff3da;
+}
+.quick .dispatchSource {
+  border-top: 1px solid #26444f;
+  padding-top: 10px;
+}
+.quick .dispatchSource button {
+  padding: 5px 8px;
+  color: #8dedda;
+  font-size: 12px;
+  background: #193b40;
+  border: 1px solid #31565d;
+}
+.quick .dispatchSource .dispatchNote {
+  color: #c8d7e7;
+}
+.quick .dispatchSource button:focus-visible {
+  outline-offset: 2px;
+}
+.quick .form fieldset > details:not(.cancelled) {
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-bottom: 1px solid var(--edge);
+  background: none;
+  border-radius: 0;
+}
+.quick .form fieldset > details:not(.cancelled) > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 2px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 540;
+  color: #bfcee1;
+}
+.quick .form fieldset > details:not(.cancelled) > summary svg {
+  width: 16px;
+  height: 16px;
+}
+.quick .form fieldset > details.corrections > summary {
+  color: var(--mint);
+}
+.quick .form fieldset > details > summary:hover {
+  color: #fff;
+}
+.quick .form fieldset > details > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  margin: 0 5px 2px auto;
+  transform: rotate(45deg);
+}
+.quick .form fieldset > details[open] > summary::after {
+  transform: rotate(225deg);
+}
+.quick .form .corrections .evidence {
+  top: -20px;
+  margin: 0 -20px 12px;
+}
+.quick .fixIssue,
+.quick .reviewWarning {
+  margin: 8px 0;
+  font-size: 13px;
+  text-align: left;
+  line-height: 1.45;
+  padding: 10px;
+  border-radius: 9px;
+}
+.quick .fixIssue {
+  color: #ffc3b2;
+  background: #3b262a;
+  border: 1px solid #643b37;
+  justify-content: space-between;
+  width: 100%;
+}
+.quick .reviewWarning {
+  color: #f5ce8e;
+  background: #332b20;
+}
+.quick .actions {
+  position: relative;
+  padding: 14px 0 18px;
+  background: none;
+}
+.quick .decisionBar,
+.quick .orderChoices,
+.quick .decisionHint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.quick .decisionBar {
+  justify-content: space-between;
+}
+.quick .decisionHint {
+  flex: 1;
+  min-width: 148px;
+  gap: 5px;
+}
+.quick .decisionHint span {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #b6c6d9;
+}
+.quick .decisionHint button {
+  font-size: 12px;
+  padding: 4px 6px;
+  border: none;
+  background: none;
+  color: var(--mint);
+}
+.quick .orderChoices {
+  justify-content: flex-end;
+}
+.quick .orderChoices button {
+  padding: 12px 16px;
+  min-height: 44px;
+  border-radius: 10px;
+  gap: 8px;
+}
+.quick .orderChoices button svg {
+  width: 17px;
+  height: 17px;
+}
+.quick .orderChoices .primary {
+  background: #57e2c2;
+  color: #061d1d;
+  border-color: #57e2c2;
+  font-size: 14px;
+  font-weight: 680;
+  padding: 12px 22px;
+}
+.quick .orderChoices .ignoreOrder {
+  color: #e7adb0;
+  background: none;
+  border-color: transparent;
+}
+.quick .orderChoices .ignoreOrder:hover {
+  background: #3b232d;
+}
+.quick .orderChoices .holdOrder {
+  color: #ffd28a;
+  background: #272621;
+  border-color: #50442f;
+}
+.quick .orderChoices .primary:hover {
+  filter: brightness(1.08);
+}
+.quick .orderChoices .primary:active {
+  background: #38c7a7;
+}
+.quick fieldset:disabled button {
+  cursor: wait;
+}
+.quick #review-notices {
+  max-height: 38dvh;
+  overflow: auto;
+}
+.quick #review-notices [role="alert"] {
+  margin-top: 8px;
+}
+.quick[data-single="true"] .workspace {
+  grid-template-columns: minmax(0, 1.12fr) minmax(360px, 1fr);
+}
+.quick[data-single="true"] .rail {
+  display: none;
+}
+@media (min-width: 820px) and (max-width: 1179px) {
+  .quick .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(350px, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .quick[data-single="true"] .workspace {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .quick .rail {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: none;
+    box-shadow: none;
+    border: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .quick .rail .cards,
+  .quick .rail .tools.mobile {
+    display: none;
+  }
+  .quick .rail select.mobile {
+    display: block;
+    flex: 1;
+  }
+  .quick .rail select:first-child {
+    max-width: 240px;
+  }
+  .quick .rail p {
+    margin: 0;
+  }
+  .quick[data-tab] .form {
+    display: block;
+    height: auto;
+    min-height: 0;
+  }
+  .quick[data-tab] .scan {
+    display: flex;
+    height: auto;
+    min-height: 0;
+  }
+  .quick .form {
+    padding: 16px;
+  }
+  .quick .form .corrections .evidence {
+    top: -16px;
+    margin: 0 -16px 12px;
+  }
+  .quick .orderIdentity {
+    gap: 10px;
+  }
+  .quick .truckBadge {
+    display: none;
+  }
+  .quick .scan .tools {
+    padding: 9px;
+    gap: 6px;
+  }
+  .quick .mobile:not(select) {
+    display: none;
+  }
+}
+@media (max-width: 930px) {
+  .quick .orderChoices {
+    gap: 6px;
+  }
+  .quick .orderChoices button {
+    font-size: 12px;
+    padding: 10px;
+  }
+  .quick .orderChoices .primary {
+    font-size: 13px;
+    padding: 10px 12px;
+  }
+  .quick .decisionHint span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 819px) {
+  .review.quick {
+    width: 95%;
+    min-height: min(100dvh, 500px);
+  }
+  .quick .top {
+    min-height: auto;
+    gap: 8px;
+    padding: 10px 0;
+  }
+  .quick .top button {
+    padding: 8px;
+  }
+  .quick .top label {
+    display: none;
+  }
+  .quick .top h1 {
+    font-size: 17px;
+    letter-spacing: -0.4px;
+  }
+  .quick .reviewProgress {
+    order: 4;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .quick .reviewProgress span {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .quick .summaryLink {
+    margin-left: auto;
+  }
+  .quick .workspace {
+    gap: 8px;
+  }
+  .quick .rail,
+  .quick[data-single="true"] .rail {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    padding: 0;
+    gap: 8px;
+    flex: none;
+    background: none;
+    box-shadow: none;
+    border: 0;
+    overflow: visible;
+  }
+  .quick[data-single="true"] .rail select {
+    display: none;
+  }
+  .quick .rail .tools.mobile {
+    gap: 5px;
+    background: #0f1b29;
+    border-radius: 9px;
+    padding: 3px;
+    border: 1px solid var(--edge);
+  }
+  .quick .rail .tools.mobile button {
+    padding: 7px;
+    background: transparent;
+    color: #c6d5e8;
+    border: 0;
+  }
+  .quick .rail .tools.mobile button[aria-pressed="true"] {
+    background: #1e4445;
+    color: #8ff7e3;
+  }
+  .quick .rail select {
+    font-size: 12px;
+    padding: 8px 6px;
+  }
+  .quick .form,
+  .quick .scan {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+  .quick .form {
+    padding: 13px;
+    scrollbar-gutter: auto;
+  }
+  .quick .form .corrections .evidence {
+    top: -13px;
+    margin: 0 -13px 8px;
+  }
+  .quick .orderIdentity {
+    margin: 12px 0;
+    gap: 9px;
+  }
+  .quick .truckBadge {
+    display: none;
+  }
+  .quick .orderIdentity h2 {
+    font-size: 18px;
+  }
+  .quick .orderIdentity strong,
+  .quick .dispatchBody strong {
+    font-size: 14px;
+  }
+  .quick .orderIdentity small {
+    font-size: 11px;
+  }
+  .quick .dispatchStage {
+    padding: 12px;
+  }
+  .quick .dispatchBody {
+    gap: 9px;
+    margin: 10px 0;
+  }
+  .quick .dispatchSource button {
+    margin-left: 0;
+  }
+  .quick .actions {
+    padding: 9px 0 max(10px, env(safe-area-inset-bottom));
+  }
+  .quick .decisionHint {
+    min-width: 100%;
+    justify-content: center;
+  }
+  .quick .decisionBar {
+    gap: 7px;
+  }
+  .quick .orderChoices {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 1fr 1.2fr;
+  }
+  .quick .orderChoices button {
+    padding: 9px 4px;
+    min-height: 40px;
+  }
+  .quick .orderChoices button.primary {
+    grid-column: 1/-1;
+    grid-row: 1;
+    font-size: 14px;
+  }
+  .quick .orderChoices button.quietAction {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 374px) {
+  .quick .top h1 {
+    font-size: 15px;
+  }
+  .quick .top button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 7px;
+  }
+  .quick .top button svg {
+    display: none;
+  }
+  .quick .orderIdentity small {
+    font-size: 10px;
+  }
+  .quick .orderIdentity {
+    gap: 5px;
+  }
+  .quick .orderIdentity h2 {
+    font-size: 16px;
+  }
+  .quick .orderKicker {
+    font-size: 12px;
+  }
+  .quick .dispatchSource {
+    padding-top: 6px;
+  }
+  .quick .dispatchStage {
+    padding: 10px;
+  }
+  .quick .orderChoices button {
+    gap: 5px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 374px) and (max-height: 640px) {
+  .quick .orderIdentity {
+    margin: 8px 0;
+  }
+  .quick .dispatch {
+    margin: 8px 0;
+  }
+  .quick .dispatchBody {
+    margin: 6px 0;
+  }
+  .quick .orderRef {
+    margin-bottom: 6px;
+  }
+  .quick .orderKicker {
+    font-size: 11px;
+  }
+  .quick .decisionTag {
+    padding: 3px 6px;
+  }
+  .quick .dispatchHead strong {
+    font-size: 16px;
+  }
+  .quick .dispatchHead b {
+    font-size: 14px;
+  }
+  .quick .dispatchSource {
+    gap: 4px;
+  }
+}
+.quick .unclearReadings {
+  color: #ffcf89;
+  font-size: 12px;
+}

@@ -1,6 +1,14 @@
 import { count, Summary } from "./Summary";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Save, Check } from "lucide-react";
+import { OrderOverview, ReviewActions } from "./QuickReview";
+import {
+  ArrowLeft,
+  Save,
+  Check,
+  PencilLine,
+  Files,
+  ClipboardList,
+} from "lucide-react";
 import type { Job, OrderDraft } from "./api/contract";
 import {
   analyzedPages,
@@ -14,6 +22,8 @@ import { Dispatch } from "./Dispatch";
 import { Editor } from "./Editor";
 import { InitialReadings } from "./InitialReadings";
 import {
+  blocksOrder,
+  reviewStatus,
   evidence,
   isCorner,
   merge,
@@ -24,6 +34,7 @@ import {
   trailer,
 } from "./reviewModel";
 import "./review.css";
+import "./quickReview.css";
 
 const filters = {
   all: "Toate",
@@ -33,22 +44,43 @@ const filters = {
   issues: "De verificat",
   check: "Etapă de verificat",
 };
+const quickFilters = {
+  all: "Toate",
+  issues: "De verificat",
+  include: "Acceptate",
+  exclude: "Ignorate",
+  check: "Sarcină Check",
+};
 const warning = "Ai modificări nesalvate. Renunți la ele?";
 export default function Review({
   job,
   saved,
   back,
+  initialChecks = [],
+  firstNewOrder,
 }: {
   job: Job;
   saved: (j: Job) => void;
-  back: () => void;
+  initialChecks?: number[];
+  firstNewOrder?: number;
+  back: (verified: number[], more?: boolean) => void;
 }) {
   const [draft, setDraft] = useState(job.draft!);
-  const [index, pick] = useState(0),
-    [page, go] = useState(job.draft!.orders[0]?.pages[0] || 1);
+  const quick = job.mode === "private";
+  const startAt = Math.max(
+    0,
+    firstNewOrder ??
+      job.draft!.orders.findIndex((_, i) => !initialChecks.includes(i)),
+  );
+  const [index, pick] = useState(startAt),
+    [page, go] = useState(job.draft!.orders[startAt]?.pages[0] || 1);
+  const [lastDecision, setLastDecision] = useState<number>();
+  const saving = useRef(false);
+  const formRef = useRef<HTMLElement>(null);
+  const editorRef = useRef<HTMLDetailsElement>(null);
   const [filter, filterBy] = useState("all"),
     [tab, show] = useState("Date");
-  const [checked, verify] = useState<number[]>([]);
+  const [checked, verify] = useState<number[]>(initialChecks);
   const [summary, toggle] = useState(false);
   const [conflict, compare] = useState<Job>();
   useEffect(() => {
@@ -91,7 +123,7 @@ export default function Review({
     !checked.includes(i) || issues(i).some((x) => x.level === "block");
   const matches = (i: number) =>
     filter === "all" ||
-    filter === orders[i].decision ||
+    (filter === orders[i].decision && (!quick || checked.includes(i))) ||
     (filter === "issues" && needs(i)) ||
     (filter === "check" && opAt(i)?.stages.some((s) => s.needs_stage_check));
   const visible = orders.map((_, i) => i).filter(matches);
@@ -111,14 +143,31 @@ export default function Review({
     if (dirty) window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  function choose(i: number) {
-    document.querySelector(".review .form")?.scrollTo(0, 0);
+  function selectOrder(i: number) {
+    if (!orders[i]) return;
+    formRef.current?.scrollTo(0, 0);
+    if (quick) {
+      show("Date");
+      if (editorRef.current) editorRef.current.open = false;
+      requestAnimationFrame(() =>
+        formRef.current
+          ?.querySelector<HTMLElement>("h2")
+          ?.focus({ preventScroll: true }),
+      );
+    }
     pick(i);
     go(orders[i].pages[0] || 1);
     last.current = null;
     toggle(false);
   }
+  function choose(i: number) {
+    if (saving.current) return;
+    notify("");
+    setLastDecision(undefined);
+    selectOrder(i);
+  }
   function change(edit: (d: OrderDraft) => void) {
+    setLastDecision(undefined);
     const copy = structuredClone(draft);
     edit(copy.orders[index]);
     setDraft(copy);
@@ -134,6 +183,7 @@ export default function Review({
     return { ...draft, orders: items, unassigned_pages };
   }
   function togglePage() {
+    setLastDecision(undefined);
     const items = structuredClone(orders);
     items[index].pages = o.pages.includes(page)
       ? o.pages.filter((p) => p !== page)
@@ -214,6 +264,7 @@ export default function Review({
     )
       return;
     setDraft(withPages(items));
+    setLastDecision(undefined);
     link(ids);
     remap(true);
     verify([]);
@@ -222,8 +273,44 @@ export default function Review({
     go(items[target].pages[0]);
     notify("");
   }
-  async function save() {
-    if (busy || conflict) return;
+  function nextOrder(verified: number[]) {
+    return orders
+      .map((_, i) => (i + index + 1) % orders.length)
+      .find((i) => i !== index && !verified.includes(i));
+  }
+  function finishDecision(
+    decision: OrderDraft["decision"],
+    verified: number[],
+  ) {
+    const next = nextOrder(verified);
+    const status = {
+      include: "acceptat",
+      exclude: "ignorat",
+      pending: "lăsat pentru verificare",
+    }[decision];
+    verify(verified);
+    notify("Orderul " + (index + 1) + " " + status + ".");
+    filterBy("all");
+    if (next !== undefined) {
+      setLastDecision(index);
+      selectOrder(next);
+    } else {
+      show("Date");
+      formRef.current?.scrollTo(0, 0);
+      if (editorRef.current) editorRef.current.open = false;
+    }
+  }
+  async function save(decision?: OrderDraft["decision"]) {
+    if (saving.current || conflict) return;
+    setLastDecision(undefined);
+    if (decision === "pending" && o.decision === "pending" && !dirty) {
+      finishDecision(
+        decision,
+        checked.filter((i) => i !== index),
+      );
+      return;
+    }
+    saving.current = true;
     lock(true);
     notify("");
     const s = signal.current.signal;
@@ -233,13 +320,59 @@ export default function Review({
         throw Error("Verifică disponibilitatea modului local.");
       const payload = structuredClone(draft);
       payload.source_orders = origins;
+      if (decision) payload.orders[index].decision = decision;
       for (const item of payload.orders)
         item.truck = item.truck?.trim() || null;
       const result = await api.save(job.id, job.revision, payload, s);
+      if (
+        result.id !== job.id ||
+        result.mode !== job.mode ||
+        result.status !== "review" ||
+        result.revision <= job.revision ||
+        !result.draft ||
+        result.draft.orders.length !== orders.length ||
+        (decision && result.draft.orders[index]?.decision !== decision)
+      ) {
+        throw Error("Răspuns neașteptat la salvare. Verifică importul.");
+      }
       saved(result);
-      setDraft(result.draft!);
+      setDraft(result.draft);
       remap(false);
-      sessionStorage.setItem(mapKey + result.revision, JSON.stringify(origins));
+      if (!result.draft.source_orders)
+        sessionStorage.setItem(
+          mapKey + result.revision,
+          JSON.stringify(origins),
+        );
+      if (quick) {
+        const blocked = (i: number) => blocksOrder(result.issues, i);
+        const valid = checked.filter(
+          (i) => (!decision || i !== index) && !blocked(i),
+        );
+        if (decision && (decision === "pending" || !blocked(index))) {
+          const verified = decision === "pending" ? valid : [...valid, index];
+          finishDecision(decision, verified);
+          if (
+            verified.length === orders.length &&
+            result.draft.orders.some((d) => d.decision === "include") &&
+            !result.draft.unassigned_pages.length &&
+            !result.issues.some((x) => x.level === "block")
+          )
+            openSummary();
+          return;
+        }
+        verify(valid);
+        if (editorRef.current) editorRef.current.open = false;
+        formRef.current?.scrollTo(0, 0);
+        last.current = null;
+        show("Date");
+        if (
+          blocked(index) &&
+          result.draft.orders[index].decision !== "pending"
+        ) {
+          notify("Ciornă salvată. Corectează erorile din acest order.");
+          return;
+        }
+      }
       notify("Ciornă salvată · revizia " + result.revision);
     } catch (e) {
       if (e instanceof ToyotaError && e.status === 409) {
@@ -248,8 +381,16 @@ export default function Review({
         } catch {
           notify("Conflict. Reîncearcă pentru a citi versiunea serverului.");
         }
-      } else notify(e instanceof Error ? e.message : "Salvarea a eșuat.");
+      } else
+        notify(
+          e instanceof TypeError
+            ? "Conexiune întreruptă. Verifică serverul și încearcă din nou."
+            : e instanceof Error
+              ? e.message
+              : "Salvarea a eșuat.",
+        );
     } finally {
+      saving.current = false;
       lock(false);
     }
   }
@@ -287,10 +428,15 @@ export default function Review({
   function card(i: number) {
     const d = orders[i],
       op = opAt(i);
+    const problems = issues(i).filter(
+      (x) => !quick || (x.code !== "CHECK_SOURCE" && x.code !== "PENDING"),
+    );
+    const unclear = origins[i].some((k) => uncertain(source[k]));
     return (
       <button
         key={i}
         className="sheet"
+        disabled={busy}
         aria-pressed={i === index}
         onClick={() => choose(i)}
       >
@@ -299,21 +445,24 @@ export default function Review({
           {checked.includes(i) && <Check />}
         </b>
         <span>
-          {d.route || "—"} · {trailer(d, op)}
+          {(quick && op?.line_number) || d.route || "—"} · {trailer(d, op)}
         </span>
         {(d.decision === "include" ||
           (job.mode !== "demo" && d.decision === "pending")) &&
           op?.stages.map((s) => (
             <small key={s.action_index}>
-              {d.decision === "pending" && "Propunere · "}
-              {tasks[s.task]} · {when(s)} {s.destination}{" "}
-              {s.needs_stage_check && "· Etapă de verificat"}
+              {!quick && d.decision === "pending" && "Propunere · "}
+              {tasks[s.task]} · {when(quick ? { ...s, date: null } : s)}{" "}
+              {s.destination} {s.needs_stage_check && "· Etapă de verificat"}
             </small>
           ))}
         <small>
-          Pag. {d.pages.join(", ")} · {filters[d.decision]}{" "}
-          {issues(i).length > 0 && "· ⚠ " + issues(i).length}{" "}
-          {origins[i].some((k) => uncertain(source[k])) && " · OCR incert"}
+          Pag. {d.pages.join(", ")} ·{" "}
+          {quick
+            ? reviewStatus(d.decision, checked.includes(i))
+            : filters[d.decision]}{" "}
+          {problems.length > 0 && "· ⚠ " + problems.length}{" "}
+          {unclear && (quick ? " · Citiri neclare" : " · OCR incert")}
         </small>
       </button>
     );
@@ -323,6 +472,25 @@ export default function Review({
     show("Date");
     filterBy("all");
     requestAnimationFrame(() => {
+      if (quick && (path === "readings" || path === "pages")) {
+        const details = formRef.current?.querySelector<HTMLDetailsElement>(
+          path === "readings" ? ".initialReadings" : ".pageTools",
+        );
+        if (details) {
+          details.open = true;
+          details.querySelector("summary")?.focus({ preventScroll: true });
+          details.scrollIntoView({ block: "start" });
+        }
+        return;
+      }
+      if (quick && path === "decision") {
+        document
+          .querySelector<HTMLElement>(
+            ".decisionBar .orderChoices button.primary",
+          )
+          ?.focus({ preventScroll: true });
+        return;
+      }
       const controls = document.querySelectorAll<HTMLElement>(
         ".review .form [data-field]",
       );
@@ -332,8 +500,13 @@ export default function Review({
           el.dataset.field?.startsWith(path + "/"),
         ) ??
         controls[0];
-      const details = target?.closest("details");
-      if (details) details.open = true;
+      for (
+        let details = target?.closest("details");
+        details;
+        details = details.parentElement?.closest("details") ?? null
+      ) {
+        details.open = true;
+      }
       const control =
         target?.querySelector<HTMLElement>("input,select") ?? target;
       control?.focus({ preventScroll: true });
@@ -357,6 +530,16 @@ export default function Review({
       />
     );
   const analyzed = analyzedPages(job);
+  const remaining = draft.unassigned_pages.filter(
+    (p) => !analyzed.has(p),
+  ).length;
+  const next = nextOrder(checked);
+  const finished =
+    !!o && checked.includes(index) && next === undefined && !dirty;
+  const openSummary = () => {
+    window.scrollTo(0, 0);
+    toggle(true);
+  };
   const newBatches =
     job.mode === "private" &&
     job.openai_batches?.length !== conflict?.openai_batches?.length;
@@ -384,6 +567,7 @@ export default function Review({
     go(n);
     show("Original");
   }
+  const activeIssues = o ? issues(index) : [];
   const previous = job.draft!.orders[index];
   const changedTask =
     dirty &&
@@ -457,52 +641,97 @@ export default function Review({
       )}
     </fieldset>
   );
+  const editor = o && (
+    <Editor
+      key={index + "-" + origins[index].join("-") + "-" + job.revision}
+      quick={quick}
+      order={o}
+      op={current}
+      original={original}
+      change={change}
+      go={go}
+    />
+  );
   if (!o && !pages?.length)
     return (
       <main>
         <p>Nu există ordere de verificat.</p>
-        <button onClick={back}>Înapoi la import</button>
+        <button onClick={() => back(checked)}>Înapoi la import</button>
       </main>
     );
   return (
-    <main className="review" data-tab={tab}>
+    <main
+      className={quick ? "review quick" : "review"}
+      data-tab={tab}
+      data-single={orders.length <= 1}
+    >
       <div className="tools top">
         <button
           disabled={busy}
           onClick={() => {
-            if (!dirty || confirm(warning)) back();
+            if (!dirty || confirm(warning)) back(checked);
           }}
         >
           <ArrowLeft /> Import
         </button>
         <h1>Verificare ordere</h1>
-        <label>{modeName(job.mode)}</label>
-        <span>
-          {count(orders.length)} · {job.page_count}{" "}
-          {job.page_count === 1 ? "pagină" : "pagini"} · {checked.length}{" "}
-          {checked.length === 1 ? "verificat" : "verificate"}
-        </span>
+        <label title={quick ? "Vezi modelul și consumul în Import" : undefined}>
+          {modeName(job.mode)}
+        </label>
+        {quick ? (
+          <>
+            <div className="reviewProgress">
+              <span>
+                Verificate · {checked.length} din {orders.length}
+              </span>
+              <progress
+                aria-label="Ordere verificate"
+                max={Math.max(1, orders.length)}
+                value={checked.length}
+              />
+            </div>
+            {o && (!finished || remaining > 0) && (
+              <button
+                className="summaryLink"
+                disabled={busy || !!conflict}
+                onClick={openSummary}
+              >
+                <ClipboardList /> Rezumat
+              </button>
+            )}
+          </>
+        ) : (
+          <span>
+            {count(orders.length)} · {job.page_count}{" "}
+            {job.page_count === 1 ? "pagină" : "pagini"} · {checked.length}{" "}
+            {checked.length === 1 ? "verificat" : "verificate"}
+          </span>
+        )}
       </div>
       <div className="workspace">
-        <section className="rail">
+        <section className="rail" aria-label="Ordere">
           {orders.length ? (
             <>
               <select
                 aria-label="Filtrează orderele"
                 value={filter}
+                disabled={busy}
                 onChange={(e) => filterBy(e.target.value)}
               >
-                {Object.entries(filters).map(([v, t]) => (
-                  <option key={v} value={v}>
-                    {t}
-                  </option>
-                ))}
+                {Object.entries(quick ? quickFilters : filters).map(
+                  ([v, t]) => (
+                    <option key={v} value={v}>
+                      {t}
+                    </option>
+                  ),
+                )}
               </select>
               <div className="cards">{visible.map(card)}</div>
               {!visible.length && <p>Niciun order în filtru.</p>}
               <select
                 className="mobile"
                 aria-label="Alege orderul"
+                disabled={busy}
                 value={visible.includes(index) ? index : ""}
                 onChange={(e) => choose(Number(e.target.value))}
               >
@@ -514,6 +743,10 @@ export default function Review({
                     {i + 1} ·{" "}
                     {opAt(i)?.dkv_dispatch && opAt(i)?.line_number + " · "}
                     {orders[i].truck || "Nespecificat"}
+                    {quick &&
+                      i !== index &&
+                      " · " +
+                        reviewStatus(orders[i].decision, checked.includes(i))}
                   </option>
                 ))}
               </select>
@@ -543,6 +776,7 @@ export default function Review({
         <Scan id={job.id} page={page} go={go} />
         <section
           className="form"
+          ref={formRef}
           onFocus={(e) => {
             if (
               e.target instanceof HTMLInputElement ||
@@ -551,7 +785,30 @@ export default function Review({
               last.current = e.target;
           }}
         >
-          {o && current?.dkv_dispatch && (
+          {quick && o && (
+            <OrderOverview
+              key={index}
+              order={o}
+              original={original}
+              operation={current}
+              index={index}
+              checked={checked.includes(index)}
+              changed={
+                changedTask ||
+                !!(
+                  dirty &&
+                  previous &&
+                  (o.trailer !== previous.trailer ||
+                    JSON.stringify(o.header_codes) !==
+                      JSON.stringify(previous.header_codes))
+                )
+              }
+              showPage={showPage}
+              issues={activeIssues}
+              correct={(path) => edit(index, path)}
+            />
+          )}
+          {!quick && o && current?.dkv_dispatch && (
             <Dispatch
               order={o}
               operation={current}
@@ -560,17 +817,7 @@ export default function Review({
               showPage={showPage}
             />
           )}
-          {job.mode === "private" && o ? (
-            <details className="pageTools">
-              <summary>
-                Organizează paginile · {draft.unassigned_pages.length}{" "}
-                neatribuite
-              </summary>
-              {pageIndex}
-            </details>
-          ) : (
-            pageIndex
-          )}
+          {(!quick || !o) && pageIndex}
           {!o ? (
             <p>
               Nu am identificat ordere. Verifică originalul și creează manual un
@@ -578,15 +825,39 @@ export default function Review({
             </p>
           ) : (
             <>
-              <h2>
-                Orderul {index + 1} · {o.truck || "Nespecificat"}
-              </h2>
-              <small>
-                Pag. {o.pages.join(", ")} ·{" "}
-                {checked.includes(index) ? "Verificat" : "De verificat"}
-              </small>
-              <fieldset disabled={busy}>
-                {job.mode === "private" && (
+              {!quick && (
+                <>
+                  <h2>
+                    Orderul {index + 1} · {o.truck || "Nespecificat"}
+                  </h2>
+                  <small>
+                    Pag. {o.pages.join(", ")} ·{" "}
+                    {checked.includes(index) ? "Verificat" : "De verificat"}
+                  </small>
+                </>
+              )}
+              <fieldset disabled={busy} key={quick ? index : "edit"}>
+                {quick && (
+                  <>
+                    <details className="corrections" ref={editorRef}>
+                      <summary>
+                        <PencilLine /> Corectează datele
+                      </summary>
+                      {editor}
+                    </details>
+                    {activeIssues
+                      .filter(
+                        (x) =>
+                          x.level === "review" && x.code !== "CHECK_SOURCE",
+                      )
+                      .map((x, i) => (
+                        <p key={i} className="reviewWarning">
+                          {x.message}
+                        </p>
+                      ))}
+                  </>
+                )}
+                {quick && (
                   <InitialReadings
                     key={index}
                     orders={origins[index]
@@ -606,18 +877,28 @@ export default function Review({
                     ))}
                   </details>
                 )}
-                <Editor
-                  key={
-                    index + "-" + origins[index].join("-") + "-" + job.revision
-                  }
-                  order={o}
-                  op={opAt(index)}
-                  original={original}
-                  change={change}
-                  go={go}
-                />
-                <details>
-                  <summary>Organizează orderele ▾</summary>
+                {!quick && editor}
+                <details className={quick ? "pageTools" : undefined}>
+                  <summary>
+                    {quick ? (
+                      <>
+                        <Files />
+                        {draft.unassigned_pages.length
+                          ? "Organizează paginile · " +
+                            draft.unassigned_pages.length +
+                            " neatribuite"
+                          : "Organizează paginile și orderele"}
+                      </>
+                    ) : (
+                      "Organizează orderele ▾"
+                    )}
+                  </summary>
+                  {quick && (
+                    <>
+                      {pageIndex}
+                      <h3>Organizează orderele</h3>
+                    </>
+                  )}
                   <div className="tools">
                     {["Adaugă", "Separă", "Reunește", "Sus", "Jos"].map((k) => (
                       <button
@@ -635,9 +916,8 @@ export default function Review({
                   </div>
                 </details>
               </fieldset>
-              {issues(index).map((x, i) => (
-                <p key={i}>⚠ {x.message}</p>
-              ))}
+              {!quick &&
+                issues(index).map((x, i) => <p key={i}>⚠ {x.message}</p>)}
             </>
           )}
         </section>
@@ -684,58 +964,99 @@ export default function Review({
               verificare după salvare.
             </p>
           )}
-          <div className="tools">
-            <button
-              className="primary"
-              disabled={busy || !dirty || !!conflict}
-              onClick={save}
-            >
-              <Save />
-              Salvează ciorna
-            </button>
-            <button
-              aria-pressed={checked.includes(index)}
-              disabled={busy}
-              onClick={() =>
-                verify(
-                  checked.includes(index)
-                    ? checked.filter((k) => k !== index)
-                    : [...checked, index],
-                )
+          {quick ? (
+            <ReviewActions
+              busy={busy}
+              disabled={!!conflict}
+              dirty={dirty}
+              checked={checked.includes(index)}
+              hasNext={next !== undefined}
+              more={remaining}
+              message={
+                message ||
+                (!dirty &&
+                !checked.includes(index) &&
+                !blocksOrder(job.issues, index) &&
+                o.decision !== "pending"
+                  ? "Decizie salvată · " +
+                    (o.decision === "include" ? "acceptat" : "ignorat") +
+                    ". Verifică din nou."
+                  : "")
               }
-            >
-              Am verificat orderul
-            </button>
-            <button
-              onClick={() => {
-                const i = orders
-                  .map((_, i) => (i + index + 1) % orders.length)
-                  .find(needs);
-                if (i !== undefined) {
+              previous={lastDecision}
+              choose={(i) => {
+                filterBy("all");
+                choose(i);
+              }}
+              save={save}
+              revise={() => {
+                filterBy("all");
+                verify(checked.filter((i) => i !== index));
+                notify("Alege o nouă decizie pentru acest order.");
+              }}
+              next={() => {
+                if (next !== undefined) {
                   filterBy("all");
-                  choose(i);
-                  show("Date");
+                  choose(next);
                 }
               }}
-            >
-              Următoarea problemă
-            </button>
-            <button
-              disabled={busy || !!conflict}
-              onClick={() => {
-                window.scrollTo(0, 0);
-                toggle(true);
-              }}
-            >
-              Rezumat
-            </button>
-            <span role="status">
-              {message ||
-                (dirty
-                  ? "Modificări nesalvate · interpretarea se actualizează la salvare"
-                  : "Revizia " + job.revision)}
-            </span>
-          </div>
+              morePages={() => back(checked, true)}
+              summary={openSummary}
+            />
+          ) : (
+            <div className="tools">
+              <button
+                className="primary"
+                disabled={busy || !dirty || !!conflict}
+                onClick={() => save()}
+              >
+                <Save />
+                Salvează ciorna
+              </button>
+              <button
+                aria-pressed={checked.includes(index)}
+                disabled={busy}
+                onClick={() =>
+                  verify(
+                    checked.includes(index)
+                      ? checked.filter((k) => k !== index)
+                      : [...checked, index],
+                  )
+                }
+              >
+                Am verificat orderul
+              </button>
+              <button
+                onClick={() => {
+                  const i = orders
+                    .map((_, i) => (i + index + 1) % orders.length)
+                    .find(needs);
+                  if (i !== undefined) {
+                    filterBy("all");
+                    choose(i);
+                    show("Date");
+                  }
+                }}
+              >
+                Următoarea problemă
+              </button>
+              <button
+                disabled={busy || !!conflict}
+                onClick={() => {
+                  window.scrollTo(0, 0);
+                  toggle(true);
+                }}
+              >
+                Rezumat
+              </button>
+              <span role="status">
+                {message ||
+                  (dirty
+                    ? "Modificări nesalvate · interpretarea se actualizează la salvare"
+                    : "Revizia " + job.revision)}
+              </span>
+            </div>
+          )}
         </div>
       )}
     </main>

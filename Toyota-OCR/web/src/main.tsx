@@ -1,6 +1,6 @@
 import { Dispatch } from "./Dispatch";
 import { count, Receipt } from "./Summary";
-import { tasks, trailer, when } from "./reviewModel";
+import { tasks, trailer, when, continuedChecks } from "./reviewModel";
 import { lazy, Suspense } from "react";
 import "@fontsource-variable/inter";
 import { useState, useEffect, useRef } from "react";
@@ -173,6 +173,20 @@ function App() {
   const [budget, setBudget] = useState<Snapshot | null>();
   const [source, setSource] = useState<Source>();
   const [job, setJob] = useState<Job>();
+  const [review, setReview] = useState(false);
+  const [pickMore, setPickMore] = useState(false);
+  const [firstNewOrder, setFirstNewOrder] = useState<number>();
+  // În memorie, doar în fila și importul curent. O revizie din altă filă
+  // sau o redeschidere cere o verificare nouă.
+  const [progress, setProgress] = useState<{
+    id: string;
+    revision: number;
+    checked: number[];
+  }>();
+  const checked =
+    job && progress?.id === job.id && progress.revision === job.revision
+      ? progress.checked
+      : [];
   const [plan, setPlan] = useState<Plan>();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -219,7 +233,7 @@ function App() {
       setBusy("");
     }
   }
-  async function show(j: Job) {
+  async function show(j: Job): Promise<Job> {
     if (j.mode === "openai_test") throw Error(blocked);
     setMode(j.mode);
     setJob(j);
@@ -232,8 +246,7 @@ function App() {
             ? "Windows citește paginile…"
             : "Recunoaștere simulată…",
       );
-      await show(await waitForReview(api, j, signal));
-      return;
+      return show(await waitForReview(api, j, signal));
     }
     if (
       j.status === "uploaded" ||
@@ -250,6 +263,7 @@ function App() {
     if (j.status === "failed" && j.mode !== "private")
       throw Error(failures[j.error_code ?? ""] ?? "Recunoașterea a eșuat.");
     void refresh();
+    return j;
   }
   function sendPages(pages: number[]) {
     if (!job || job.mode !== "private" || !plan?.items.length) return;
@@ -273,7 +287,7 @@ function App() {
         !pages.every((p) => item.pages.includes(p))
       )
         throw Error(blocked);
-      await show(
+      const result = await show(
         await api.recognizeOpenAI(
           job.id,
           job.revision,
@@ -282,6 +296,22 @@ function App() {
           signal,
         ),
       );
+      setPickMore(false);
+      if (result.status === "review" && result.draft && result.id === job.id) {
+        setProgress({
+          id: result.id,
+          revision: result.revision,
+          checked: continuedChecks(job, result, checked),
+        });
+        if (
+          !result.error_code &&
+          result.draft.orders.length > (job.draft?.orders.length ?? 0)
+        ) {
+          setFirstNewOrder(job.draft?.orders.length ?? 0);
+          window.scrollTo(0, 0);
+          setReview(true);
+        }
+      }
     });
   }
   function restore() {
@@ -387,16 +417,27 @@ function App() {
       window.removeEventListener("drop", drop);
     };
   });
-  const [review, setReview] = useState(false);
   if (review && job?.status === "review" && job.draft && job.extraction)
     return (
       <Suspense fallback={<main>Se deschide orderul…</main>}>
         <Review
           job={job}
           saved={setJob}
-          back={() => {
+          initialChecks={checked}
+          firstNewOrder={firstNewOrder}
+          back={(decisions, more = false) => {
             setReview(false);
-            if (job.mode === "private") restore();
+            setFirstNewOrder(undefined);
+            setPickMore(more);
+            window.scrollTo(0, 0);
+            if (job.mode === "private") {
+              setProgress({
+                id: job.id,
+                revision: job.revision,
+                checked: decisions,
+              });
+              restore();
+            }
           }}
         />
       </Suspense>
@@ -466,6 +507,8 @@ function App() {
                     title="Închide importul. Datele rămân salvate local."
                     onClick={() => {
                       sessionStorage.removeItem(key);
+                      setProgress(undefined);
+                      setPickMore(false);
                       setSource(undefined);
                       setJob(undefined);
                       setPlan(undefined);
@@ -488,7 +531,10 @@ function App() {
                   <button
                     className="primary"
                     disabled={!!busy}
-                    onClick={() => setReview(true)}
+                    onClick={() => {
+                      window.scrollTo(0, 0);
+                      setReview(true);
+                    }}
                   >
                     Verifică orderele <ArrowRight />
                   </button>
@@ -503,6 +549,7 @@ function App() {
                     budget={budget}
                     busy={!!busy}
                     send={sendPages}
+                    expandOnMount={pickMore}
                   />
                 )}
                 {!ai &&

@@ -11,6 +11,7 @@ type Props = {
   order: OrderDraft;
   original?: Order;
   op?: Operation;
+  quick?: boolean;
   change: (edit: (o: OrderDraft) => void) => void;
   go: (page: number) => void;
 };
@@ -53,8 +54,15 @@ const blankAction: ActionDraft = {
   time_role: "unknown",
   stop_index: null,
 };
-export function Editor({ order: o, original: r, op, change, go }: Props) {
-  const [reading, focus] = useState<Reading>();
+export function Editor({
+  order: o,
+  original: r,
+  op,
+  change,
+  go,
+  quick,
+}: Props) {
+  const [reading, focus] = useState<{ name: string; value: Reading }>();
   function field(
     title: string,
     value: string | null,
@@ -87,7 +95,7 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
             placeholder="Nespecificat"
             value={value ?? ""}
             onFocus={() => {
-              focus(source);
+              focus(source && { name: title, value: source });
               if (source?.page) go(source.page);
             }}
             onChange={(e) => change((d) => set(d, e.target.value || null))}
@@ -379,25 +387,28 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
     <>
       <div className="evidence">
         {reading
-          ? "Citire inițială · " +
-            (reading.raw ?? "Nespecificat") +
+          ? reading.name +
+            " · Citire inițială · " +
+            (reading.value.raw ?? "Nespecificat") +
             " · pag. " +
-            (reading.page ?? "—")
+            (reading.value.page ?? "—")
           : "Selectează un câmp pentru citirea inițială"}
       </div>
-      <div className="tools">
-        {(Object.keys(decisions) as (keyof typeof decisions)[]).map((k) => (
-          <button
-            key={k}
-            data-field={k === "include" ? "decision" : undefined}
-            aria-pressed={o.decision === k}
-            onClick={() => change((d) => (d.decision = k))}
-          >
-            {decisions[k]}
-          </button>
-        ))}
-      </div>
-      <h3>01 · Instrucțiuni</h3>
+      {!quick && (
+        <div className="tools">
+          {(Object.keys(decisions) as (keyof typeof decisions)[]).map((k) => (
+            <button
+              key={k}
+              data-field={k === "include" ? "decision" : undefined}
+              aria-pressed={o.decision === k}
+              onClick={() => change((d) => (d.decision = k))}
+            >
+              {decisions[k]}
+            </button>
+          ))}
+        </div>
+      )}
+      <h3>{quick ? "Sarcina camionului" : "01 · Instrucțiuni"}</h3>
       <p>
         {op?.priority_source === "corner" ? "Din colț" : "Program de verificat"}
       </p>
@@ -427,7 +438,7 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
           )}
         </details>
       )}
-      <h3>02 · Identificatori</h3>
+      <h3>{quick ? "Camion, linie și remorcă" : "02 · Identificatori"}</h3>
       <small>Camion citit · {r?.truck.raw || "Nespecificat"}</small>
       <div className="pair">
         {field(
@@ -528,7 +539,7 @@ export function Editor({ order: o, original: r, op, change, go }: Props) {
           ))}
         </div>
       </details>
-      <h3>03 · Puncte și observații</h3>
+      <h3>{quick ? "Puncte și observații" : "03 · Puncte și observații"}</h3>
       {o.stops.map(
         (s, i) => !(op?.dkv_dispatch && s.kind === "driver_change") && point(i),
       )}

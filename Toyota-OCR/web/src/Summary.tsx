@@ -14,6 +14,7 @@ import {
   ToyotaError,
 } from "./api/toyota";
 import type { Job, Draft, Issue } from "./api/contract";
+import { reviewStatus } from "./reviewModel";
 import "./summary.css";
 
 const labels = { include: "Inclus", exclude: "Exclus", pending: "De decis" };
@@ -54,14 +55,30 @@ export function Summary({
   const [error, report] = useState("");
   const running = useRef(false);
   const { orders, unassigned_pages, unassigned_notes } = draft;
-  const included = orders.filter((d) => d.decision === "include").length;
-  const excluded = orders.filter((d) => d.decision === "exclude").length;
+  const quick = job.mode === "private";
+  const decided = orders.filter((_, i) => !quick || checked.includes(i));
+  const included = decided.filter((d) => d.decision === "include").length;
+  const excluded = decided.filter((d) => d.decision === "exclude").length;
   const pending = orders.length - included - excluded;
   const analyzed = analyzedPages(job).size;
   // Server issues refer only to the last saved order indices.
   const issues = dirty ? [] : job.issues;
   const blocks = issues.filter((x) => x.level === "block");
   const warnings = issues.filter((x) => x.level === "review");
+  // Toate citirile manuale generează același avertisment. Un singur
+  // link pe order deschide dovezile, fără a elimina acordul explicit.
+  const comparisons = new Map<number, number>();
+  const notices = warnings.filter((x) => {
+    if (!quick || x.code !== "CHECK_SOURCE") return true;
+    const match = x.path.match(/^\/extraction\/orders\/(\d+)\//);
+    if (!match) return true;
+    const i = origins.findIndex((list) => list.includes(Number(match[1])));
+    if (i < 0) return true;
+    comparisons.set(i, (comparisons.get(i) ?? 0) + 1);
+    return false;
+  });
+  const sourceCount = warnings.length - notices.length;
+  const onlySources = sourceCount > 0 && notices.length === 0;
   const ready =
     !dirty &&
     job.mode !== "openai_test" &&
@@ -132,11 +149,20 @@ export function Summary({
         key={k}
         className="notice"
         disabled={busy}
-        onClick={() => edit(i, match?.[3] ?? "decision")}
+        onClick={() =>
+          edit(
+            i,
+            quick && x.path.startsWith("/unassigned_")
+              ? "pages"
+              : (match?.[3] ?? "decision"),
+          )
+        }
       >
         <span>
           {match ? "Orderul " + (i + 1) + " · " : ""}
-          {x.message}
+          {quick && x.code === "PENDING"
+            ? "Acceptă sau ignoră orderul."
+            : x.message}
         </span>
         <ArrowRight />
       </button>
@@ -165,11 +191,15 @@ export function Summary({
       )}
       <div className="totals">
         {Object.entries({
-          Incluse: included,
-          Excluse: excluded,
-          "De decis": pending,
+          [quick ? "Acceptate" : "Incluse"]: included,
+          [quick ? "Ignorate" : "Excluse"]: excluded,
+          [quick ? "De verificat" : "De decis"]: pending,
           "Pagini neatribuite": unassigned_pages.length,
-          Avertismente: dirty ? "—" : warnings.length,
+          [onlySources ? "Citiri de comparat" : "Avertismente"]: dirty
+            ? "—"
+            : onlySources
+              ? sourceCount
+              : notices.length,
         }).map(([name, value]) => (
           <div key={name}>
             <strong>{value}</strong>
@@ -196,10 +226,16 @@ export function Summary({
                 </small>
               </div>
               <div>
-                {labels[d.decision]}
-                <small>
-                  {checked.includes(i) ? "Verificat" : "De verificat"}
-                </small>
+                {quick ? (
+                  reviewStatus(d.decision, checked.includes(i))
+                ) : (
+                  <>
+                    {labels[d.decision]}
+                    <small>
+                      {checked.includes(i) ? "Verificat" : "De verificat"}
+                    </small>
+                  </>
+                )}
               </div>
               <ArrowRight />
             </button>
@@ -219,11 +255,21 @@ export function Summary({
           {dirty && (
             <p role="alert">Salvează ciorna pentru a actualiza validările.</p>
           )}
-          {!included && <p>Include cel puțin un order.</p>}
-          {pending > 0 && (
-            <p>Alege Include sau Exclude pentru fiecare order.</p>
+          {!included && (
+            <p>
+              {quick
+                ? "Acceptă cel puțin un order."
+                : "Include cel puțin un order."}
+            </p>
           )}
-          {checked.length !== orders.length && (
+          {pending > 0 && (
+            <p>
+              {job.mode === "private"
+                ? "Acceptă sau ignoră fiecare order înainte de confirmare."
+                : "Alege Include sau Exclude pentru fiecare order."}
+            </p>
+          )}
+          {!quick && checked.length !== orders.length && (
             <p>Verifică fiecare decizie, inclusiv orderele excluse.</p>
           )}
           {!!blocks.length && (
@@ -234,10 +280,37 @@ export function Summary({
           )}
           {!!warnings.length && (
             <>
-              <h3>
-                <AlertTriangle /> Avertismente · {warnings.length}
-              </h3>
-              {warnings.map(issue)}
+              {!!notices.length && (
+                <>
+                  <h3>
+                    <AlertTriangle /> Avertismente · {notices.length}
+                  </h3>
+                  {notices.map(issue)}
+                </>
+              )}
+              {comparisons.size > 0 && (
+                <>
+                  <h3>Citiri de comparat · {sourceCount}</h3>
+                  <p>
+                    Verifică în original câmpurile scrise de mână, mixte sau
+                    neclare.
+                  </p>
+                </>
+              )}
+              {Array.from(comparisons, ([i, n]) => (
+                <button
+                  key={"source-" + i}
+                  className="notice"
+                  disabled={busy}
+                  onClick={() => edit(i, "readings")}
+                >
+                  <span>
+                    Orderul {i + 1} · {n}{" "}
+                    {n === 1 ? "citire de verificat" : "citiri de verificat"}
+                  </span>
+                  <ArrowRight />
+                </button>
+              ))}
               <label className="consent">
                 <input
                   type="checkbox"
@@ -245,8 +318,9 @@ export function Summary({
                   checked={accepted}
                   onChange={(e) => accept(e.target.checked)}
                 />
-                Am consultat documentul original și accept avertismentele
-                acestei revizii.
+                {onlySources
+                  ? "Am consultat originalul și accept citirile verificate."
+                  : "Am consultat documentul original și accept avertismentele acestei revizii."}
               </label>
             </>
           )}
@@ -254,7 +328,9 @@ export function Summary({
           <button
             className="primary"
             disabled={!ready || busy}
-            onClick={submit}
+            onClick={(e) => {
+              if (e.detail < 2) void submit();
+            }}
           >
             <CheckCircle2 />
             {busy ? "Se confirmă…" : "Confirmă importul · " + count(included)}

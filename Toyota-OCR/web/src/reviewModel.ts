@@ -1,4 +1,6 @@
 import type {
+  Job,
+  Issue,
   Order,
   OrderDraft,
   Operation,
@@ -6,6 +8,61 @@ import type {
   Stage,
   Reading,
 } from "./api/contract";
+
+export function reviewStatus(
+  decision: OrderDraft["decision"],
+  verified: boolean,
+) {
+  if (!verified || decision === "pending") return "De verificat";
+  return decision === "include" ? "Acceptat" : "Ignorat";
+}
+
+export function blocksOrder(issues: Issue[], index: number) {
+  const path = "/orders/" + index;
+  return issues.some(
+    (x) =>
+      x.level === "block" && (x.path === path || x.path.startsWith(path + "/")),
+  );
+}
+
+// Adăugarea de pagini are două revizii (pornire și rezultat). Refolosim
+// numai decizii pe care dispecerul le-a verificat în această sesiune.
+export function continuedChecks(
+  previous: Job,
+  updated: Job,
+  checked: number[],
+) {
+  if (
+    !previous.draft ||
+    !updated.draft ||
+    previous.id !== updated.id ||
+    previous.mode !== "private" ||
+    updated.mode !== "private" ||
+    updated.revision !== previous.revision + 2 ||
+    updated.openai_batches?.length !==
+      (previous.openai_batches?.length ?? 0) + 1 ||
+    updated.draft.orders.length < previous.draft.orders.length
+  )
+    return [];
+  const operation = (job: Job, i: number) =>
+    job.operations.find((op) => op.order_index === i);
+  return checked.filter((i) => {
+    const prev = previous.draft!.orders[i],
+      next = updated.draft!.orders[i];
+    return (
+      prev &&
+      next &&
+      next.decision !== "pending" &&
+      JSON.stringify(prev) === JSON.stringify(next) &&
+      JSON.stringify(operation(previous, i)) ===
+        JSON.stringify(operation(updated, i)) &&
+      JSON.stringify(previous.draft!.source_orders?.[i]) ===
+        JSON.stringify(updated.draft!.source_orders?.[i]) &&
+      !blocksOrder(updated.issues, i)
+    );
+  });
+}
+
 export const decisions = {
   pending: "Lasă de decis",
   include: "Include",
