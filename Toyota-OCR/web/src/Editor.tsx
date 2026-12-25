@@ -5,7 +5,16 @@ import type {
   Reading,
   ActionDraft,
 } from "./api/contract";
-import { roles, tasks, truck, when, decisions, trailer } from "./reviewModel";
+import {
+  roles,
+  tasks,
+  truck,
+  when,
+  decisions,
+  trailer,
+  arrivalForEdit,
+  setActionMoment,
+} from "./reviewModel";
 import { useState } from "react";
 type Props = {
   order: OrderDraft;
@@ -158,15 +167,6 @@ export function Editor({
     const src = r?.stops[i];
     const role = stop.arrival_role;
     const path = "stops/" + i + "/";
-    function activate(d: OrderDraft, index: number) {
-      const row = d.stops[index];
-      if (!row.arrival_role) {
-        // O oră tipărită sau incertă nu se activează la editarea altui câmp.
-        row.time_from = row.time_to = null;
-        row.arrival_role = "arrival";
-      }
-      return row;
-    }
     return (
       <div className="arrivalFields">
         <b>Prima încărcare · punctul {i + 1}</b>
@@ -204,7 +204,7 @@ export function Editor({
               deadline: roles.deadline,
               eta: roles.eta,
             },
-            (d, v) => (activate(d, i).arrival_role = v),
+            (d, v) => (arrivalForEdit(d.stops[i]).arrival_role = v),
             path + "arrival_role",
           )}
           {(["time_from", "time_to"] as const).map((k, j) => {
@@ -215,7 +215,7 @@ export function Editor({
                   ["Ora primei încărcări", "Sfârșit interval"][j],
                   role ? stop[k] : null,
                   original,
-                  (d, v) => (activate(d, i)[k] = v),
+                  (d, v) => (arrivalForEdit(d.stops[i])[k] = v),
                   originalInk(original),
                   path + k,
                 )}
@@ -275,16 +275,7 @@ export function Editor({
                     ][j],
                     a[k],
                     src?.[k],
-                    (d, v) => {
-                      d.actions[i][k] = v;
-                      if (
-                        delivery &&
-                        k === "time" &&
-                        v &&
-                        d.actions[i].time_role === "unknown"
-                      )
-                        d.actions[i].time_role = "arrival";
-                    },
+                    (d, v) => setActionMoment(d.actions[i], k, v, !!delivery),
                     delivery && k !== "date"
                       ? originalInk(src?.[k])
                       : undefined,

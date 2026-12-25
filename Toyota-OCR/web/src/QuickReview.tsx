@@ -23,7 +23,7 @@ type OrderProps = {
   changed: boolean;
   showPage: (page: number) => void;
   issues: Issue[];
-  correct: (path: string) => void;
+  correct?: (path: string) => void;
 };
 
 export function OrderOverview({
@@ -146,7 +146,8 @@ export function OrderOverview({
       {blocks.map((x, i) => (
         <button
           className="fixIssue"
-          onClick={() => correct(x.path.split("/").slice(3).join("/"))}
+          disabled={!correct}
+          onClick={() => correct?.(x.path.split("/").slice(3).join("/"))}
           key={i}
         >
           <PencilLine />

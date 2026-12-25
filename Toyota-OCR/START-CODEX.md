@@ -26,7 +26,7 @@
 2. Alege un PDF autorizat. Începe cu o pagină care conține un order complet. Verifică imaginea, aprobă costul posibil și apasă **Trimite la OpenAI · 1 pagină**. Primul order nou se deschide automat. Modelul și consumul rămân vizibile la **Import**.
 3. Compară fiecare câmp cu originalul înainte de a edita ciorna. Urmărește mai ales scrisul din colțuri, minutele scrise mic, zerourile inițiale și GEF 1 / GEF 2. „Check” fără oră rămâne fără oră. O oră anulată nu declanșează acțiuni.
 4. Dacă greșește, notează local tipul greșelii și numărul rubricilor evaluate. Pentru dezvoltare, descrie un exemplu fictiv cu aceeași structură. Păstrează separat alte ordere pentru a verifica dacă ajustările funcționează pe documente noi.
-5. Pentru un order corect folosește **Acceptă orderul**. Pentru o corecție, deschide **Corectează datele**, apasă **Salvează ciorna** după editare și verifică interpretarea înainte de acceptare. **Necesită verificare** amână decizia, iar **Ignoră orderul** îl exclude. **Confirmă importul** numai la decizia dispecerului.
+5. Pentru un order corect folosește **Acceptă orderul**. În **Ce a citit OpenAI**, apasă **Editează** pe rândul de corectat. **Închide** sau **Esc** abandonează modificarea. **Salvează** actualizează ciorna locală, păstrează citirea inițială și cere reverificarea orderului. Pentru alte modificări folosește **Corectează datele** și **Salvează ciorna**. Verifică interpretarea înainte de acceptare. **Necesită verificare** amână decizia, iar **Ignoră orderul** îl exclude. **Confirmă importul** numai la decizia dispecerului.
 6. La redeschidere verifică persistența corecturilor și păstrarea citirii inițiale. Reîncărcarea cere reverificarea deciziilor, fără o nouă trimitere automată.
 
 ### Proba DKV5 și DKV1

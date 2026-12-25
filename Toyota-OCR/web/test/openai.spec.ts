@@ -372,11 +372,23 @@ test("OpenAI · verificare și confirmare locală explicită, fără o nouă ana
   await expect(sources).toHaveCount(1);
   await sources.click();
   await expect(page.locator(".initialReading").first()).toBeVisible();
+  await inlineSave(page, "Linie", "DKV5 12");
+  await expect(page.locator(".reviewProgress")).toContainText("0 din 1");
   await button(page, "Rezumat").click();
+  await expect(page.locator(".orderRow")).toContainText("DKV5 12");
+  await expect(page.locator(".orderRow")).toContainText("De verificat");
+  await expect(button(page, "Confirmă importul · 0 ordere")).toBeDisabled();
+  await button(page, "Înapoi la verificare").click();
+  await acceptOrder(page).click();
+  await expect(page.locator(".orderRow")).toContainText("Acceptat");
   const confirm = button(page, "Confirmă importul · 1 order");
   await expect(confirm).toBeDisabled();
   await page.getByRole("checkbox", { name: /Am consultat/ }).check();
+  const reply = page.waitForResponse((r) => r.url().endsWith("/confirm"));
   await confirm.click();
+  const confirmed = await (await reply).json();
+  expect(confirmed.draft.orders[0].route).toBe("DKV5 12");
+  expect(confirmed.extraction.orders[0].route.raw).toBe("DKV5 09");
   await expect(page.getByText("Import local confirmat")).toBeVisible();
   const id = await page.locator(".receipt code").textContent();
   await button(page, "Închide importul").click();
@@ -451,7 +463,12 @@ test("OpenAI · DKV1, 23 de pagini, prima încărcare și corectarea orei", asyn
   const readings = page.locator(".initialReadings");
   await readings.locator("summary").click();
   await expect(readings).toContainText("23³⁰");
-  await expect(readings).not.toContainText("23:45");
+  await expect(
+    reading(page, "Oprire 2 · de la").locator(".draftReading"),
+  ).toHaveText("23:45");
+  await expect(
+    reading(page, "Oprire 2 · de la").locator(".rawReading"),
+  ).toHaveText("OpenAI · 23³⁰");
   await page.reload();
   await button(page, "Verifică orderele").click();
   await expect(result).toContainText("23:45");
@@ -485,6 +502,13 @@ test("OpenAI · DKV pe două pagini, ora tipărită rămâne inactivă", async (
   await expect(result).not.toContainText("23:30");
   await button(page, "Vezi originalul · pag. 6").click();
   await expect(page.locator(".scan .tools")).toContainText("6 / 7");
+  await openReadings(page);
+  const printed = await editReading(page, "Oprire 2 · de la");
+  await expect(printed).toHaveValue("");
+  await expect(button(page, "Salvează")).toBeDisabled();
+  await printed.fill("00:20");
+  await button(page, "Închide").click();
+  await expect(result).toContainText("Fără oră");
   await correct(page);
   const arrival = page.getByLabel("Ora primei încărcări", { exact: true });
   await expect(arrival).toHaveValue("");
@@ -498,6 +522,9 @@ test("OpenAI · DKV pe două pagini, ora tipărită rămâne inactivă", async (
   await arrival.fill("00:15");
   await button(page, "Salvează ciorna").click();
   await expect(result).toContainText("Sosire 00:15");
+  await expect(result).not.toContainText("23:30");
+  await inlineSave(page, "Oprire 2 · de la", "00:20");
+  await expect(result).toContainText("Sosire 00:20");
   await expect(result).not.toContainText("23:30");
 });
 
@@ -699,4 +726,285 @@ test("Verificare rapidă · pagini fără ordere, completare manuală pe mobil",
   await page.getByLabel("Linie", { exact: true }).fill("CAP007");
   await expect(button(page, "Salvează ciorna")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+const openReadings = (page: Page) =>
+  page.locator(".initialReadings > summary").click();
+const reading = (page: Page, name: string) =>
+  page
+    .locator(".initialReadings")
+    .getByRole("group", { name: "Citire · " + name, exact: true });
+
+async function editReading(page: Page, name: string) {
+  const row = reading(page, name);
+  await row
+    .getByRole("button", { name: "Editează " + name, exact: true })
+    .click();
+  const input = row.getByRole("textbox");
+  await expect(input).toBeFocused();
+  return input;
+}
+async function inlineSave(page: Page, name: string, value: string) {
+  const input = await editReading(page, name);
+  await input.fill(value);
+  await button(page, "Salvează").click();
+  await expect(input).toHaveCount(0);
+  await expect(reading(page, name).locator(".draftReading")).toHaveText(value);
+}
+
+async function twoReadings(page: Page, n: number) {
+  await start(page);
+  await button(page, "Verifică accesul").click();
+  await page.getByLabel("Model OpenAI").selectOption("gpt-6.3-astra");
+  await upload(page, n);
+  await button(page, "Pagina 2").click();
+  await consent(page).check();
+  await send(page).click();
+  await expect(page.locator(".reviewProgress")).toContainText("0 din 2");
+  await openReadings(page);
+}
+
+test("Citiri · linie incertă, închidere, salvare și redeschidere fără alte trimiteri", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 981, height: 735 });
+  const writes: string[] = [];
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("request", (r) => {
+    if (["POST", "PUT"].includes(r.method()))
+      writes.push(new URL(r.url()).pathname.split("/").at(-1)!);
+  });
+  await twoReadings(page, 12);
+  const line = reading(page, "Linie");
+  await expect(line).toContainText("DKV5 0");
+  await expect(line).toContainText("Mixt · Incert");
+  const first = await editReading(page, "Linie");
+  await expect(first).toHaveValue("DKV5 0");
+  await first.fill("ABANDON");
+  await expect(acceptOrder(page)).toBeDisabled();
+  await expect(button(page, "Rezumat")).toBeDisabled();
+  await expect(page.getByLabel("Alege orderul")).toBeDisabled();
+  await button(page, "Închide").click();
+  await expect(first).toHaveCount(0);
+  await expect(line).not.toContainText("ABANDON");
+  await expect(acceptOrder(page)).toBeEnabled();
+  expect(writes).toEqual(["check", "imports", "recognize"]);
+  const input = await editReading(page, "Linie");
+  await expect(input).toHaveValue("DKV5 0");
+  await input.fill("DKV5 09");
+  await expect(button(page, "Salvează")).toBeInViewport();
+  await page.screenshot({ path: test.info().outputPath("editeaza-linie.png") });
+  await line.screenshot({ path: test.info().outputPath("editare-rand.png") });
+  const response = page.waitForResponse((r) => r.url().endsWith("/draft"));
+  await button(page, "Salvează").evaluate((el) => {
+    (el as HTMLButtonElement).click();
+    (el as HTMLButtonElement).click();
+  });
+  const result = await (await response).json();
+  expect(result.draft.orders[0].route).toBe("DKV5 09");
+  expect(result.draft.orders[1].route).toBe("DKV103");
+  expect(result.draft.orders[0].decision).toBe("pending");
+  expect(result.extraction.orders[0].route.raw).toBe("DKV5 0");
+  await expect(line.locator(".draftReading")).toHaveText("DKV5 09");
+  await expect(line.locator(".rawReading")).toHaveText("OpenAI · DKV5 0");
+  await expect(line).toBeInViewport();
+  await expect(page.locator(".orderKicker")).toContainText("Orderul 1");
+  await expect(page.locator(".dispatch")).toContainText("DKV509");
+  await expect(page.locator(".reviewProgress")).toContainText("0 din 2");
+  await page.screenshot({ path: test.info().outputPath("linie-salvata.png") });
+  await line.screenshot({ path: test.info().outputPath("rand-salvat.png") });
+  await correct(page);
+  await expect(page.getByLabel("Linie", { exact: true })).toHaveValue(
+    "DKV5 09",
+  );
+  await page.reload();
+  await button(page, "Verifică orderele").click();
+  await openReadings(page);
+  const next = await editReading(page, "Linie");
+  await expect(next).toHaveValue("DKV5 09");
+  await next.fill("DKV123");
+  await next.press("Escape");
+  await expect(line.locator(".draftReading")).toHaveText("DKV5 09");
+  await expect(line.locator(".rawReading")).toHaveText("OpenAI · DKV5 0");
+  expect(writes).toEqual(["check", "imports", "recognize", "draft"]);
+  expect(errors).toEqual([]);
+});
+
+test("Citiri · salvarea modifică doar câmpul și cere reverificarea orderului corectat", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 981, height: 735 });
+  await twoReadings(page, 13);
+  await inlineSave(page, "Linie", "DKV509");
+  await inlineSave(page, "Camion", "LTM 0003");
+  await inlineSave(page, "Remorcă", "0020");
+  await expect(
+    reading(page, "Antet · GEF(1)").locator(".draftReading"),
+  ).toHaveText("0020");
+  await inlineSave(page, "Antet · GEF(2)", "0031");
+  await expect(page.locator(".orderIdentity")).toContainText("LTM 0003");
+  await expect(page.locator(".orderIdentity")).toContainText("0020");
+  await expect(page.locator(".orderIdentity")).toContainText("0031");
+  await inlineSave(page, "ID order", "AB-012");
+  await inlineSave(page, "Referință 2", "REF-0009");
+  await inlineSave(page, "Remarcă 1", "Text nou\nЗагрузка");
+  await inlineSave(page, "Sus în stânga 1", "Доставка · ETA 00:35");
+  await inlineSave(page, "Sus în stânga 1 · oră", "00:35");
+  await expect(page.locator(".dispatch")).toContainText("ETA 00:35");
+  await inlineSave(page, "Oprire 1 · de la", "22:20");
+  await expect(page.locator(".dispatch")).not.toContainText("22:20");
+  await acceptOrder(page).click();
+  await expect(page.locator(".orderKicker")).toContainText("Orderul 2");
+  await acceptOrder(page).click();
+  await expect(page.locator(".reviewProgress")).toContainText("2 din 2");
+  await openReadings(page);
+  const time = await editReading(page, "Oprire 2 · de la");
+  await time.fill("25:60");
+  await button(page, "Salvează").click();
+  await expect(page.locator(".inlineReadingEdit [role=alert]")).toContainText(
+    "HH:MM",
+  );
+  await button(page, "Închide").click();
+  await expect(page.locator(".reviewProgress")).toContainText("2 din 2");
+  const date = await editReading(page, "Oprire 2 · dată");
+  await date.fill("2026-02-29");
+  await button(page, "Salvează").click();
+  await expect(page.locator(".inlineReadingEdit [role=alert]")).toContainText(
+    "dată validă",
+  );
+  await date.fill("2026-12-19");
+  await date.press("Enter");
+  await expect(page.locator(".reviewProgress")).toContainText("1 din 2");
+  await expect(page.locator(".dispatch")).toContainText("19.12.2026");
+  await inlineSave(page, "Oprire 2", "Depozit Est");
+  await inlineSave(page, "Oprire 2 · de la", "23:45");
+  await expect(page.locator(".dispatch")).toContainText("Depozit Est");
+  await expect(page.locator(".dispatch")).toContainText("23:45");
+  await page.getByLabel("Alege orderul").selectOption("0");
+  await expect(page.locator(".decisionTag")).toHaveText("Acceptat");
+  await correct(page);
+  await expect(page.getByLabel("Nr. de bord", { exact: true })).toHaveValue(
+    "0003",
+  );
+  await expect(page.getByLabel("Referință order", { exact: true })).toHaveValue(
+    "AB-012",
+  );
+  await expect(page.getByLabel("Referință 1", { exact: true })).toHaveValue(
+    "REF-01",
+  );
+  await expect(page.getByLabel("Referință 2", { exact: true })).toHaveValue(
+    "REF-0009",
+  );
+  await expect(page.getByLabel("GEF(2)", { exact: true })).toHaveValue("0031");
+});
+
+test("Citiri · pe telefon păstrează textul la eroare și nu pierde corecturile din formular", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await twoReadings(page, 14);
+  let saves = 0;
+  await page.route("**/draft", (route) => {
+    saves++;
+    if (saves === 1)
+      return route.fulfill({
+        status: 503,
+        json: { code: "OFFLINE", message: "Salvarea nu a reușit.", issues: [] },
+      });
+    return route.continue();
+  });
+  const line = reading(page, "Linie");
+  const input = await editReading(page, "Linie");
+  await input.fill("DKV5 01");
+  await page.screenshot({ path: test.info().outputPath("citiri-mobil.png") });
+  await expect(button(page, "Închide")).toBeInViewport();
+  await expect(button(page, "Salvează")).toBeInViewport();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await line.locator(".initialReading").click();
+  await expect(page.locator(".scan canvas")).toBeInViewport();
+  await button(page, "Date").click();
+  await expect(input).toHaveValue("DKV5 01");
+  await button(page, "Salvează").click();
+  await expect(page.getByRole("status")).toContainText("Salvarea nu a reușit.");
+  await expect(input).toHaveValue("DKV5 01");
+  await button(page, "Închide").click();
+  await expect(line.locator(".draftReading")).toHaveCount(0);
+  await expect(acceptOrder(page)).toBeEnabled();
+  expect(saves).toBe(1);
+  await inlineSave(page, "Linie", "DKV5 02");
+  await correct(page);
+  const ref = page.getByLabel("Referință order", { exact: true });
+  await ref.fill("DE SALVAT");
+  await expect(button(page, "Editează Linie")).toBeDisabled();
+  await expect(ref).toHaveValue("DE SALVAT");
+  await button(page, "Salvează ciorna").click();
+  await expect(button(page, "Editează Linie")).toBeEnabled();
+  await expect(reading(page, "ID order").locator(".draftReading")).toHaveText(
+    "DE SALVAT",
+  );
+  expect(saves).toBe(3);
+});
+
+test("Citiri · o salvare concurentă se păstrează, fără pierderea textului în curs", async ({
+  page,
+}) => {
+  await twoReadings(page, 15);
+  const input = await editReading(page, "Linie");
+  await input.fill("DKV509");
+  await page.route(
+    "**/draft",
+    async (route) => {
+      // O altă filă salvează înaintea noastră, cu aceeași revizie.
+      const body = route.request().postDataJSON();
+      body.draft.orders[0].route = "DKV103";
+      const response = await route.fetch({ postData: body });
+      expect(response.ok()).toBe(true);
+      return route.continue();
+    },
+    { times: 1 },
+  );
+  await button(page, "Salvează").click();
+  const alert = page.locator("#review-notices");
+  await expect(alert).toContainText("Conflict de revizie");
+  await expect(alert).toContainText("Corectura nu s-a salvat");
+  await expect(input).toHaveValue("DKV509");
+  await expect(button(page, "Salvează")).toBeDisabled();
+  await expect(acceptOrder(page)).toBeDisabled();
+  await expect(button(page, "Păstrează corecția locală")).toHaveCount(0);
+  page.once("dialog", (d) => d.accept());
+  await button(page, "Încarcă versiunea serverului").click();
+  await expect(input).toHaveCount(0);
+  await expect(reading(page, "Linie").locator(".draftReading")).toHaveText(
+    "DKV103",
+  );
+  await expect(acceptOrder(page)).toBeEnabled();
+});
+
+test("Citiri · după reunire corectez numai oprirea din a doua citire", async ({
+  page,
+}) => {
+  await twoReadings(page, 16);
+  await page.locator(".pageTools > summary").click();
+  page.once("dialog", (d) => d.accept());
+  await button(page, "Reunește").click();
+  await button(page, "Salvează ciorna").click();
+  await expect(page.locator(".reviewProgress")).toContainText("0 din 1");
+  const same = reading(page, "Oprire 2 · de la");
+  await expect(same).toHaveCount(2);
+  await expect(same.first()).toContainText("03:15");
+  await expect(same.last()).toContainText("23³⁰");
+  await same.last().locator(".editReading").click();
+  await same.last().getByRole("textbox").fill("23:59");
+  const reply = page.waitForResponse((r) => r.url().endsWith("/draft"));
+  await button(page, "Salvează").click();
+  const result = await (await reply).json();
+  expect(result.draft.source_orders).toEqual([[0, 1]]);
+  expect(result.draft.orders[0].stops[1].time_from).toBe("03:15");
+  expect(result.draft.orders[0].stops[3].time_from).toBe("23:59");
+  await expect(same.first().locator(".draftReading")).toHaveCount(0);
+  await expect(same.last().locator(".draftReading")).toHaveText("23:59");
+  await expect(same.last().locator(".rawReading")).toHaveText("OpenAI · 23³⁰");
 });

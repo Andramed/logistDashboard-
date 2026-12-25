@@ -91,6 +91,8 @@ export default function Review({
   }, [conflict]);
   const [busy, lock] = useState(false),
     [message, notify] = useState("");
+  const [editing, editReading] = useState<string>();
+  const locked = busy || !!editing;
   const [structure, remap] = useState(false);
   const signal = useRef(new AbortController());
   const last = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
@@ -140,9 +142,9 @@ export default function Review({
       e.preventDefault();
       e.returnValue = true;
     }
-    if (dirty) window.addEventListener("beforeunload", warn);
+    if (dirty || editing) window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [dirty, editing]);
   function selectOrder(i: number) {
     if (!orders[i]) return;
     formRef.current?.scrollTo(0, 0);
@@ -161,7 +163,7 @@ export default function Review({
     toggle(false);
   }
   function choose(i: number) {
-    if (saving.current) return;
+    if (saving.current || editing) return;
     notify("");
     setLastDecision(undefined);
     selectOrder(i);
@@ -300,8 +302,17 @@ export default function Review({
       if (editorRef.current) editorRef.current.open = false;
     }
   }
-  async function save(decision?: OrderDraft["decision"]) {
-    if (saving.current || conflict) return;
+  async function save(
+    decision?: OrderDraft["decision"],
+    correction?: (o: OrderDraft) => void,
+  ) {
+    if (
+      saving.current ||
+      conflict ||
+      !!editing !== !!correction ||
+      (correction && dirty)
+    )
+      return;
     setLastDecision(undefined);
     if (decision === "pending" && o.decision === "pending" && !dirty) {
       finishDecision(
@@ -320,9 +331,13 @@ export default function Review({
         throw Error("Verifică disponibilitatea modului local.");
       const payload = structuredClone(draft);
       payload.source_orders = origins;
-      if (decision) payload.orders[index].decision = decision;
-      for (const item of payload.orders)
-        item.truck = item.truck?.trim() || null;
+      if (correction) {
+        correction(payload.orders[index]);
+      } else {
+        if (decision) payload.orders[index].decision = decision;
+        for (const item of payload.orders)
+          item.truck = item.truck?.trim() || null;
+      }
       const result = await api.save(job.id, job.revision, payload, s);
       if (
         result.id !== job.id ||
@@ -346,8 +361,20 @@ export default function Review({
       if (quick) {
         const blocked = (i: number) => blocksOrder(result.issues, i);
         const valid = checked.filter(
-          (i) => (!decision || i !== index) && !blocked(i),
+          (i) => ((!decision && !correction) || i !== index) && !blocked(i),
         );
+        if (correction) {
+          verify(valid);
+          editReading(undefined);
+          last.current = null;
+          if (filter === "include" || filter === "exclude") filterBy("all");
+          notify(
+            blocked(index) && result.draft.orders[index].decision !== "pending"
+              ? "Corectură salvată. Verifică erorile din order."
+              : "Corectură salvată în ciornă. Verifică orderul.",
+          );
+          return;
+        }
         if (decision && (decision === "pending" || !blocked(index))) {
           const verified = decision === "pending" ? valid : [...valid, index];
           finishDecision(decision, verified);
@@ -404,6 +431,7 @@ export default function Review({
     )
       return;
     saved(remote);
+    editReading(undefined);
     if (!keep) {
       setDraft(remote.draft!);
       link(
@@ -436,7 +464,7 @@ export default function Review({
       <button
         key={i}
         className="sheet"
-        disabled={busy}
+        disabled={locked}
         aria-pressed={i === index}
         onClick={() => choose(i)}
       >
@@ -468,6 +496,7 @@ export default function Review({
     );
   }
   function edit(i = index, path = "decision") {
+    if (editing) return;
     choose(i);
     show("Date");
     filterBy("all");
@@ -579,7 +608,7 @@ export default function Review({
   const pageIndex = pages && (
     <fieldset
       className="pageIndex"
-      disabled={busy}
+      disabled={locked}
       data-field="unassigned_pages"
     >
       <b>Pagini neatribuite · {draft.unassigned_pages.length}</b>
@@ -667,7 +696,7 @@ export default function Review({
     >
       <div className="tools top">
         <button
-          disabled={busy}
+          disabled={locked}
           onClick={() => {
             if (!dirty || confirm(warning)) back(checked);
           }}
@@ -693,7 +722,7 @@ export default function Review({
             {o && (!finished || remaining > 0) && (
               <button
                 className="summaryLink"
-                disabled={busy || !!conflict}
+                disabled={locked || !!conflict}
                 onClick={openSummary}
               >
                 <ClipboardList /> Rezumat
@@ -715,7 +744,7 @@ export default function Review({
               <select
                 aria-label="Filtrează orderele"
                 value={filter}
-                disabled={busy}
+                disabled={locked}
                 onChange={(e) => filterBy(e.target.value)}
               >
                 {Object.entries(quick ? quickFilters : filters).map(
@@ -731,7 +760,7 @@ export default function Review({
               <select
                 className="mobile"
                 aria-label="Alege orderul"
-                disabled={busy}
+                disabled={locked}
                 value={visible.includes(index) ? index : ""}
                 onChange={(e) => choose(Number(e.target.value))}
               >
@@ -805,7 +834,7 @@ export default function Review({
               }
               showPage={showPage}
               issues={activeIssues}
-              correct={(path) => edit(index, path)}
+              correct={locked ? undefined : (path) => edit(index, path)}
             />
           )}
           {!quick && o && current?.dkv_dispatch && (
@@ -839,7 +868,11 @@ export default function Review({
               <fieldset disabled={busy} key={quick ? index : "edit"}>
                 {quick && (
                   <>
-                    <details className="corrections" ref={editorRef}>
+                    <details
+                      className="corrections"
+                      ref={editorRef}
+                      inert={!!editing}
+                    >
                       <summary>
                         <PencilLine /> Corectează datele
                       </summary>
@@ -864,6 +897,20 @@ export default function Review({
                       .map((k) => source[k])
                       .filter(Boolean)}
                     go={showPage}
+                    draft={o}
+                    operation={current}
+                    selectPage={go}
+                    editing={editing}
+                    busy={busy}
+                    dirty={dirty}
+                    conflict={!!conflict}
+                    setEditing={(id) => {
+                      if (saving.current) return;
+                      editReading(id);
+                      notify("");
+                      last.current = null;
+                    }}
+                    save={(correction) => save(undefined, correction)}
                   />
                 )}
                 {job.mode !== "private" && origins[index].length > 1 && (
@@ -878,7 +925,10 @@ export default function Review({
                   </details>
                 )}
                 {!quick && editor}
-                <details className={quick ? "pageTools" : undefined}>
+                <details
+                  className={quick ? "pageTools" : undefined}
+                  inert={!!editing}
+                >
                   <summary>
                     {quick ? (
                       <>
@@ -938,7 +988,12 @@ export default function Review({
             )}
             {conflict.status === "review" && (
               <div className="tools">
-                {newBatches ? (
+                {editing ? (
+                  <p>
+                    Corectura nu s-a salvat. Copiază textul înainte să încarci
+                    versiunea nouă.
+                  </p>
+                ) : newBatches ? (
                   <p>
                     S-au procesat alte pagini în altă filă. Încarcă noua
                     versiune și verifică diferențele.
@@ -967,13 +1022,16 @@ export default function Review({
           {quick ? (
             <ReviewActions
               busy={busy}
-              disabled={!!conflict}
+              disabled={!!conflict || !!editing}
               dirty={dirty}
               checked={checked.includes(index)}
               hasNext={next !== undefined}
               more={remaining}
               message={
                 message ||
+                (editing
+                  ? "Salvează corectura sau alege „Închide” pentru a renunța."
+                  : "") ||
                 (!dirty &&
                 !checked.includes(index) &&
                 !blocksOrder(job.issues, index) &&
@@ -1015,7 +1073,7 @@ export default function Review({
               </button>
               <button
                 aria-pressed={checked.includes(index)}
-                disabled={busy}
+                disabled={locked}
                 onClick={() =>
                   verify(
                     checked.includes(index)

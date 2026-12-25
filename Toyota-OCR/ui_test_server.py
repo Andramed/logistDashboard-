@@ -49,6 +49,24 @@ def private_test(directory):
                         if reading.page:
                             reading.page = 2
                     item.stops[1].time_from.source = 'printed'
+                if len(images) == 2 and data['model'] == 'gpt-6.3-astra':
+                    # Două ordere fictive. Linia parțială poate fi completată în ciornă.
+                    from domain import Reading, readings
+                    from export import r
+                    item = order.orders[0]
+                    item.route = Reading.model_validate(r('DKV5 0', 'mixed', 'uncertain'))
+                    item.truck = item.header_codes[0].reading.model_copy()
+                    item.trailer = item.header_codes[1].reading.model_copy()
+                    item.header_codes[2].reading = Reading.model_validate(r('0018', 'handwritten'))
+                    item.order_ref = Reading.model_validate(r('TEST-A012'))
+                    item.references = [Reading.model_validate(r('REF-01')), Reading.model_validate(r('REF-02'))]
+                    item.notes = [Reading.model_validate(r('Verifică rampa', 'handwritten'))]
+                    other = loading_example().orders[0]
+                    other.pages = [2]
+                    for _, reading in readings(other):
+                        if reading.page:
+                            reading.page = 2
+                    order.orders.append(other)
                 response = completion(order)
         return BytesIO(json.dumps(response).encode())
 

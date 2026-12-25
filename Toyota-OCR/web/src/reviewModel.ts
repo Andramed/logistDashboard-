@@ -5,9 +5,30 @@ import type {
   OrderDraft,
   Operation,
   ActionDraft,
+  StopDraft,
   Stage,
   Reading,
 } from "./api/contract";
+
+/** La o sosire DKV editată explicit, nu preluăm un interval tipărit inactiv. */
+export function arrivalForEdit(stop: StopDraft) {
+  if (!stop.arrival_role) {
+    stop.time_from = stop.time_to = null;
+    stop.arrival_role = "arrival";
+  }
+  return stop;
+}
+
+export function setActionMoment(
+  action: ActionDraft,
+  key: "date" | "time" | "time_to",
+  value: string | null,
+  delivery: boolean,
+) {
+  action[key] = value;
+  if (delivery && key === "time" && value && action.time_role === "unknown")
+    action.time_role = "arrival";
+}
 
 export function reviewStatus(
   decision: OrderDraft["decision"],

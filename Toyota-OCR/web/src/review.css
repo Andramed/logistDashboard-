@@ -206,7 +206,24 @@
 .review .initialReadings summary {
   color: var(--mint);
 }
+.review .readingRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+  border-top: 1px solid #30455d;
+  padding: 4px 0;
+}
+.review .readingRow[data-editing="true"] {
+  border: 1px solid #34796f;
+  padding: 4px 12px 12px;
+  border-radius: 12px;
+  margin: 6px 0;
+  background: #10282e;
+  scroll-margin-block: 8px;
+}
 .review .initialReading {
+  min-width: 0;
   display: grid;
   text-align: left;
   width: 100%;
@@ -214,10 +231,8 @@
   justify-content: stretch;
   background: transparent;
   border: 0;
-  border-top: 1px solid #30455d;
-  border-radius: 0;
-  line-height: 1.5;
-  padding: 9px 3px;
+  line-height: 1.45;
+  padding: 8px 3px;
   overflow-wrap: anywhere;
 }
 .review .initialReading:hover {
@@ -229,11 +244,127 @@
   font-size: 12px;
   font-weight: normal;
 }
-.initialReading strong {
+.initialReading strong,
+.initialReading .rawReading {
   white-space: pre-wrap;
+}
+.initialReading .currentReading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--mint);
+  font-size: 14px;
+}
+.initialReading .readingBadge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 5px;
+  color: #a4f5e2;
+  background: #19433e;
 }
 .initialReading:not([data-quality="clear"]) small {
   color: #ffcd7a;
+}
+.review .editReading,
+.review .readingButtons button {
+  gap: 6px;
+  font-size: 12px;
+  min-height: 36px;
+  padding: 8px 10px;
+}
+.review .editReading {
+  background: #173237;
+  border: 1px solid #2e535b;
+  color: #93ead9;
+}
+.review .editReading:not(:disabled):hover {
+  background: #1a4344;
+  border-color: var(--mint);
+}
+.review :is(.editReading, .readingButtons button) svg {
+  width: 15px;
+  height: 15px;
+}
+.readingRow[data-editing="true"] .initialReading,
+.readingRow .readingReason,
+.inlineReadingEdit {
+  grid-column: 1/-1;
+}
+.readingRow .readingReason,
+.inlineReadingEdit small {
+  color: #b9cadc;
+  font-size: 12px;
+  margin: 0 0 7px;
+  line-height: 1.45;
+}
+.inlineReadingEdit,
+.readingHelp {
+  display: grid;
+  min-width: 0;
+}
+.review .form .inlineReadingEdit label {
+  margin: 2px 0 10px;
+  min-width: 0;
+  font-size: 12px;
+  color: #dce9f1;
+}
+.review .inlineReadingEdit textarea {
+  display: block;
+  width: 100%;
+  min-height: 68px;
+  resize: vertical;
+  margin-top: 6px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 10px;
+  color: #e3ebfa;
+  border: 1px solid #364860;
+  background: #0b1420;
+  border-radius: 8px;
+}
+.review .inlineReadingEdit :is(input, textarea):focus {
+  outline: 2px solid var(--mint);
+  outline-offset: 1px;
+}
+.review .inlineReadingEdit [aria-invalid="true"] {
+  outline-color: #ff9f86;
+  border-color: #ff9f86;
+}
+.review .inlineReadingEdit [role="alert"] {
+  color: #ffbcaa;
+  background: transparent;
+  padding: 0;
+}
+.review .readingButtons {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.review .readingButtons button:not(.primary) {
+  background: transparent;
+  color: #ced9e6;
+  border: 1px solid #435767;
+}
+.quick .form details[inert] {
+  opacity: 0.6;
+}
+.quick .orderChoices:disabled button,
+.quick .form .editReading:disabled {
+  cursor: not-allowed;
+}
+@media (max-width: 540px) {
+  .review .readingButtons button {
+    flex: 1;
+    justify-content: center;
+    min-height: 40px;
+  }
+  .review .inlineReadingEdit :is(input, textarea) {
+    font-size: 16px;
+  }
 }
 .review .cancelled summary {
   color: #f3be80;
