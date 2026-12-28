@@ -22,6 +22,17 @@ test("salvare și redeschidere, original, verificare și conflict", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
   await expect(page.locator("canvas")).toBeVisible();
+  for (const [name, example, format] of [
+    ["Data opririi", "2026-12-29", "AAAA-LL-ZZ"],
+    ["De la", "04:30", "HH:MM"],
+    ["Până la", "05:15", "HH:MM"],
+  ]) {
+    const input = page.getByRole("textbox", { name, exact: true }).first();
+    await expect(input).toHaveAttribute("placeholder", example);
+    await expect(input).toHaveAccessibleDescription(
+      new RegExp(format + ".*" + example),
+    );
+  }
   await page.getByText("Am verificat orderul").click();
   const fleet = page.getByLabel("Nr. de bord", { exact: true });
   await fleet.fill("007");
@@ -68,6 +79,19 @@ test("Toyota · Check, GEF 2 și navigare mobilă", async ({ page }) => {
   await expect(page.locator(".sheet").nth(i)).toContainText("Check · Fără oră");
   await page.locator(".sheet").nth(i).click();
   await page.setViewportSize({ width: 390, height: 844 });
+  const date = page.getByRole("textbox", { name: "Data", exact: true });
+  await expect(date).toHaveAccessibleDescription(
+    /AAAA-LL-ZZ.*2026-12-29.*Lipsă în citirea inițială/,
+  );
+  await expect(
+    page.getByRole("textbox", { name: "Ora", exact: true }),
+  ).toHaveAccessibleDescription(/HH:MM.*04:30/);
+  await expect(
+    page.getByRole("textbox", { name: "LTM", exact: true }),
+  ).toHaveAccessibleDescription(/007 sau LTM007/);
+  await expect(
+    page.getByRole("textbox", { name: "GEF", exact: true }),
+  ).toHaveAttribute("placeholder", "Nespecificat");
   const fleet = page.getByLabel("Nr. de bord", { exact: true });
   await fleet.focus();
   await page.getByRole("button", { name: "Original" }).click();

@@ -224,6 +224,14 @@ export function Summary({
                 <small>
                   {d.route || "Fără linie"} · pag. {d.pages.join(", ")}
                 </small>
+                {quick && !dirty && d.decision === "include" && (
+                  <small>
+                    {job.operations
+                      .find((op) => op.order_index === i)
+                      ?.trailers.map((t) => t.label + " · " + (t.number || "—"))
+                      .join(" / ") || "Remorcă · " + (d.trailer || "—")}
+                  </small>
+                )}
               </div>
               <div>
                 {quick ? (
@@ -325,6 +333,14 @@ export function Summary({
             </>
           )}
           {error && <p role="alert">{error}</p>}
+          {quick && included > 0 && (
+            <p>
+              Verifică linia, camionul și remorcile. La confirmare, catalogul
+              local reține identificatorii compleți din orderele acceptate.
+              Asocierile existente cu alte linii se păstrează. PDF-ul Demo este
+              exclus.
+            </p>
+          )}
           <button
             className="primary"
             disabled={!ready || busy}

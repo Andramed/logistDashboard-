@@ -142,6 +142,10 @@ def create_app(directory, *, config=None, session_token=None, web_dist=None):
     def get(job_id: str):
         return store.get(job_id)
 
+    @app.get(BASE + "/imports/{job_id}/catalog/{order_index}")
+    def catalog(job_id: str, order_index: int):
+        return store.catalog(job_id, order_index)
+
     @app.get(BASE + "/imports/{job_id}/plan")
     def get_plan(job_id: str, model: str | None = None):
         job = store.get(job_id)

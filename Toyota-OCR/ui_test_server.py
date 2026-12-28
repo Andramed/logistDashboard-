@@ -39,6 +39,16 @@ def private_test(directory):
                 assert req.full_url == API + '/responses' and data['store'] is False
                 order = loading_example() if data['model'] == 'gpt-6.2-sol' else header_test()
                 order.orders[0].actions[0].origin = 'upper_left'
+                if len(images) == 2 and data['model'] == MODEL.name:
+                    # Același antet fictiv incomplet în importuri diferite, pentru catalog.
+                    from domain import Reading
+                    from export import r
+                    item = order.orders[0]
+                    item.pages = [1, 2]
+                    item.route = Reading.model_validate(r('DKV5 77', 'mixed'))
+                    for code, raw in zip(item.header_codes, ('LTM 82?3', 'T0?7', '0?98')):
+                        code.reading = Reading.model_validate(r(raw, 'handwritten', 'uncertain'))
+                    item.truck = item.header_codes[0].reading.model_copy()
                 if len(images) == 2 and data['model'] == 'gpt-6.2-sol':
                     # Antet pe prima imagine, program pe a doua. Ora primei
                     # încărcări este numai tipărită. Nu se poate folosi automat.

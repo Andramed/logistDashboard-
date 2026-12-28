@@ -5,6 +5,7 @@ from budget import Snapshot
 import json
 from domain import Extraction, Order, Job, Settings, Start, Update, Confirm, Problem, OpenAIAccess
 from pilot import make_review, new_job, HERE
+from vehicle_catalog import VehicleCatalog
 
 def save(name,value):
     p=HERE/name
@@ -65,7 +66,7 @@ def toyota_demo():
 
 def spec():
     defs={}
-    for c in (Job,Settings,Start,Update,Confirm,Problem,Snapshot,Plan,OpenAIAccess):
+    for c in (Job,Settings,Start,Update,Confirm,Problem,Snapshot,Plan,OpenAIAccess,VehicleCatalog):
         schema=c.model_json_schema(ref_template='#/components/schemas/{model}')
         defs.update(schema.pop('$defs',{}));defs[c.__name__]=schema
     paths={}
@@ -83,6 +84,8 @@ def spec():
             d['parameters']=[{'name':'id','in':'path','required':True,'schema':{'type':'string'}}]
         if '{page}' in path:
             d['parameters'].append({'name':'page','in':'path','required':True,'schema':{'type':'integer','minimum':1}})
+        if '{order_index}' in path:
+            d['parameters'].append({'name':'order_index','in':'path','required':True,'schema':{'type':'integer','minimum':0}})
         for status,label in [(400,'Cerere incorectă'),(401,'Neautentificat'),(403,'Acces refuzat'),(404,'Import inexistent'),(409,'Versiune sau stare incompatibilă'),(413,'Document prea mare'),(415,'Tip incompatibil'),(422,'Date de verificat'),(429,'Limită atinsă'),(503,'Serviciu indisponibil')]:
             d['responses'][str(status)]={'description':label,'content':payload('Problem')}
         paths.setdefault('/api/v1/toyota'+path,{})[method]=d
@@ -98,6 +101,8 @@ def spec():
         {'name':'mode','in':'query','required':False,
          'schema':{'type':'string','enum':['demo','local_review','private'],'default':'demo'}}]
     op('get','/imports/{id}','getJob',ok)
+    op('get','/imports/{id}/catalog/{order_index}','vehicleCatalog',
+       {200:('Potriviri din catalogul local pentru linia orderului în verificare','VehicleCatalog')})
     op('get','/imports/{id}/source','getPdf',{200:('Original','pdf')})
     op('get','/imports/{id}/preview/{page}','previewPage',{200:('Imagine pregătită local','jpeg')})
     op('post','/imports/{id}/recognize','startRecognition',{202:('Prelucrare','Job')},'Start')

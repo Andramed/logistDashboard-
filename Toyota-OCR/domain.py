@@ -439,10 +439,10 @@ def issues_for(x,d,n):
             if k in active and written_deadline(a.note,a.time) and a.time_role!='deadline':
                 add(ap+'/time_role','DEADLINE','Verifică termenul „până la” și corectează rolul orei sau textul notei.')
             if a.time is not None and not clock_time(a.time):
-                add(ap+'/time','TIME','Folosește HH:MM sau lasă ora necompletată.')
+                add(ap+'/time','TIME','Scrie ora în format HH:MM (ex. 04:30) sau lasă câmpul gol.')
             if a.time_to is not None:
                 if not a.time or not clock_time(a.time_to):
-                    add(ap+'/time_to','TIME','Completează ambele ore ale intervalului în format HH:MM.')
+                    add(ap+'/time_to','TIME','Completează ambele ore ale intervalului în format HH:MM (ex. 04:30 și 05:15).')
                 elif a.time_to<a.time:
                     add(ap+'/time_to','INTERVAL','Verifică dacă intervalul trece peste miezul nopții.','review')
             if a.date is not None:
@@ -451,7 +451,7 @@ def issues_for(x,d,n):
                         raise ValueError()
                     datetime.strptime(a.date,'%Y-%m-%d')
                 except ValueError:
-                    add(ap+'/date','DATE','Dată completă sau valoare necompletată.')
+                    add(ap+'/date','DATE','Scrie o dată validă în format AAAA-LL-ZZ (ex. 2026-12-29) sau lasă câmpul gol.')
             if not a.date or not a.time or a.kind=='unknown' or a.time_role=='unknown':
                 add(ap,'ACTION_REVIEW','Notă fără moment sau tip sigur. Nu se programează alerte.','review')
         ref=(o.order_ref or '').strip().upper()
@@ -483,7 +483,7 @@ def issues_for(x,d,n):
                     raise ValueError()
                 dt=datetime.strptime(s.date,'%Y-%m-%d')
             except ValueError:
-                add(q+'/date','DATE','Verifică data completă în format AAAA-LL-ZZ.','review' if s.date is None else 'block')
+                add(q+'/date','DATE','Verifică data opririi în format AAAA-LL-ZZ (ex. 2026-12-29).','review' if s.date is None else 'block')
                 dt=None
             good=True
             for key in ('time_from','time_to'):
@@ -491,7 +491,7 @@ def issues_for(x,d,n):
                 if t is None and (key=='time_to' or s.time_to is None):
                     continue
                 if not clock_time(t):
-                    add(q+'/'+key,'TIME','Verifică ora în format HH:MM.')
+                    add(q+'/'+key,'TIME','Verifică ora în format HH:MM (ex. 04:30).')
                     good=False
             if good and dt and s.time_from:
                 if s.time_to and s.time_to<s.time_from:

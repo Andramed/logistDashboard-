@@ -264,3 +264,21 @@ export interface OpenAIAccess {
   model: string | null;
   models: Array<string>;
 }
+
+export interface VehicleMatch {
+  kind: "truck" | "trailer";
+  header_index: number | null;
+  observed: string | null;
+  status: "known" | "new" | "conflict" | "single" | "ambiguous" | "unmatched" | "empty";
+  candidates: Array<string>;
+}
+
+export interface VehicleCatalog {
+  revision: number;
+  order_index: number;
+  enabled: boolean;
+  line: string | null;
+  items: Array<VehicleMatch>;
+  trucks: Array<string>;
+  trailers: Array<string>;
+}

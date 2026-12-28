@@ -12,6 +12,7 @@ from pdf_worker import OcrError, process_pdf
 from openai_orders import OpenAIOrders, ServiceError, append_orders, total_usage
 from pilot import SAMPLE_SHA, make_review, new_job, require_sample, sample_result
 from toyota_rules import operations, sync_trailer
+import vehicle_catalog
 
 
 class ImportErrorResponse(Exception):
@@ -40,6 +41,9 @@ class Store:
                     UNIQUE(import_id, order_index)
                 );
             """)
+        if self.provider is not None:
+            with self.connection(write=True) as db:
+                vehicle_catalog.migrate(db)
 
     @contextmanager
     def connection(self, write=False):
@@ -104,6 +108,18 @@ class Store:
     def get(self, job_id):
         with self.connection() as db:
             return self.row(db, job_id)[0]
+
+    def catalog(self, job_id, order_index):
+        with self.connection() as db:
+            db.execute("BEGIN")
+            job, _ = self.row(db, job_id)
+            if job.mode != "private":
+                raise ImportErrorResponse(403, "PRIVATE_ONLY", "Catalogul este disponibil doar în modul privat.")
+            if job.status != "review" or not job.draft:
+                raise ImportErrorResponse(409, "WRONG_STATE", "Deschide un import în verificare.")
+            if not 0 <= order_index < len(job.draft.orders):
+                raise ImportErrorResponse(404, "NOT_FOUND", "Order inexistent.")
+            return vehicle_catalog.suggestions(db, job, order_index)
 
     def source(self, job_id):
         with self.connection() as db:
@@ -251,6 +267,7 @@ class Store:
                         job.saved_ids.append(record_id)
                 job.status = "confirmed"
                 confirmation = command.model_dump_json()
+                vehicle_catalog.learn(db, job)
             else:
                 raise TypeError("Comandă necunoscută")
             job.revision += 1

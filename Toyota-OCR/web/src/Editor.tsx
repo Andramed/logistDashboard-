@@ -15,7 +15,8 @@ import {
   arrivalForEdit,
   setActionMoment,
 } from "./reviewModel";
-import { useState } from "react";
+import { useId, useState, type ComponentProps } from "react";
+import { guides, headerGuide, type FieldGuide } from "./fieldGuides";
 type Props = {
   order: OrderDraft;
   original?: Order;
@@ -63,6 +64,47 @@ const blankAction: ActionDraft = {
   time_role: "unknown",
   stop_index: null,
 };
+
+function FieldInput({
+  guide,
+  source,
+  quick,
+  ...input
+}: ComponentProps<"input"> & {
+  guide?: FieldGuide;
+  source?: Reading;
+  quick?: boolean;
+}) {
+  const help = useId();
+  const quality = source && source.quality !== "clear" && source.quality;
+  return (
+    <>
+      <input
+        {...input}
+        placeholder={guide?.example ?? "Nespecificat"}
+        aria-describedby={guide || quality ? help : undefined}
+      />
+      {(guide || quality) && (
+        <span className="fieldHelp" id={help}>
+          {guide && <small>{guide.hint}</small>}
+          {quality && (
+            <small data-quality={quality}>
+              {
+                {
+                  missing: "Lipsă",
+                  uncertain: "Incert",
+                  illegible: "Ilizibil",
+                }[quality]
+              }
+              {quick ? " în citirea OpenAI" : " în citirea inițială"}
+            </small>
+          )}
+        </span>
+      )}
+    </>
+  );
+}
+
 export function Editor({
   order: o,
   original: r,
@@ -77,8 +119,15 @@ export function Editor({
     value: string | null,
     source: Reading | undefined,
     set: (ord: OrderDraft, v: string | null) => void,
-    initial = source?.value,
-    path?: string,
+    {
+      initial = source?.value,
+      path,
+      guide,
+    }: {
+      initial?: string | null;
+      path?: string;
+      guide?: FieldGuide;
+    } = {},
   ) {
     const modified =
       initial !== undefined && (value || null) !== (initial || null);
@@ -86,22 +135,12 @@ export function Editor({
       <div className="entry">
         <label>
           {title}
-          {source && source.quality !== "clear" && (
-            <small>
-              ⚠{" "}
-              {
-                {
-                  uncertain: "Incert",
-                  illegible: "Ilizibil",
-                  missing: "Lipsă",
-                }[source.quality]
-              }
-            </small>
-          )}
-          <input
+          <FieldInput
+            guide={guide}
+            source={source}
+            quick={quick}
             data-field={path}
             aria-label={title}
-            placeholder="Nespecificat"
             value={value ?? ""}
             onFocus={() => {
               focus(source && { name: title, value: source });
@@ -184,8 +223,7 @@ export function Editor({
           stop.site,
           src?.site,
           (d, v) => (d.stops[i].site = v),
-          undefined,
-          path + "site",
+          { path: path + "site" },
         )}
         <div className="pair">
           {field(
@@ -193,8 +231,7 @@ export function Editor({
             stop.date,
             src?.date,
             (d, v) => (d.stops[i].date = v),
-            undefined,
-            path + "date",
+            { path: path + "date", guide: guides.date },
           )}
           {select(
             "Rolul orei",
@@ -216,8 +253,11 @@ export function Editor({
                   role ? stop[k] : null,
                   original,
                   (d, v) => (arrivalForEdit(d.stops[i])[k] = v),
-                  originalInk(original),
-                  path + k,
+                  {
+                    initial: originalInk(original),
+                    path: path + k,
+                    guide: guides[k],
+                  },
                 )}
               </div>
             );
@@ -251,8 +291,7 @@ export function Editor({
           a.note,
           src?.note,
           (d, v) => (d.actions[i].note = v),
-          undefined,
-          "actions/" + i + "/note",
+          { path: "actions/" + i + "/note" },
         )}
         <div className="pair">
           {select("Zonă", a.origin, zones, (d, v) => (d.actions[i].origin = v))}
@@ -276,9 +315,13 @@ export function Editor({
                     a[k],
                     src?.[k],
                     (d, v) => setActionMoment(d.actions[i], k, v, !!delivery),
-                    delivery && k !== "date"
-                      ? originalInk(src?.[k])
-                      : undefined,
+                    {
+                      initial:
+                        delivery && k !== "date"
+                          ? originalInk(src?.[k])
+                          : undefined,
+                      guide: guides[k],
+                    },
                   )}
                 </div>
               ))}
@@ -338,6 +381,7 @@ export function Editor({
           o.stops[i][k],
           r?.stops[i]?.[k],
           (d, v) => (d.stops[i][k] = v),
+          { guide: guides[k] },
         )}
       </div>
     ));
@@ -356,8 +400,7 @@ export function Editor({
             s.site,
             r?.stops[i]?.site,
             (d, v) => (d.stops[i].site = v),
-            undefined,
-            "stops/" + i + "/site",
+            { path: "stops/" + i + "/site" },
           )
         )}
         <div className="pair">
@@ -441,7 +484,7 @@ export function Editor({
               v || number
                 ? (v ?? "") + (v && number ? sep : " ") + number
                 : null),
-          oldCompany,
+          { initial: oldCompany, guide: guides.company },
         )}
         {field(
           "Nr. de bord",
@@ -452,24 +495,18 @@ export function Editor({
               company || v
                 ? company + (company && v ? sep : " ") + (v ?? "")
                 : null),
-          oldNumber,
-          "truck",
+          { initial: oldNumber, path: "truck", guide: guides.fleet },
         )}
-        {field(
-          "Linie",
-          o.route,
-          r?.route,
-          (d, v) => (d.route = v),
-          undefined,
-          "route",
-        )}
+        {field("Linie", o.route, r?.route, (d, v) => (d.route = v), {
+          path: "route",
+          guide: guides.route,
+        })}
         {field(
           "Referință order",
           o.order_ref,
           r?.order_ref,
           (d, v) => (d.order_ref = v),
-          undefined,
-          "order_ref",
+          { path: "order_ref" },
         )}
       </div>
       {coded ? (
@@ -480,14 +517,9 @@ export function Editor({
           · {trailer(o, op)}
         </b>
       ) : (
-        field(
-          "Remorcă",
-          o.trailer,
-          r?.trailer,
-          (d, v) => (d.trailer = v),
-          undefined,
-          "trailer",
-        )
+        field("Remorcă", o.trailer, r?.trailer, (d, v) => (d.trailer = v), {
+          path: "trailer",
+        })
       )}
       <div className="pair">
         {o.header_codes.map((c, i) => (
@@ -501,6 +533,7 @@ export function Editor({
               c.reading,
               r?.header_codes[i]?.reading,
               (d, v) => (d.header_codes[i].reading = v),
+              { guide: headerGuide(c.label) },
             )}
           </div>
         ))}

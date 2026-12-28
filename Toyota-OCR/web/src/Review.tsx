@@ -1,6 +1,7 @@
 import { count, Summary } from "./Summary";
 import { useEffect, useRef, useState } from "react";
 import { OrderOverview, ReviewActions } from "./QuickReview";
+import { Catalog } from "./VehicleCatalog";
 import {
   ArrowLeft,
   Save,
@@ -835,6 +836,17 @@ export default function Review({
               showPage={showPage}
               issues={activeIssues}
               correct={locked ? undefined : (path) => edit(index, path)}
+            />
+          )}
+          {quick && o && previous && !structure && !conflict && (
+            <Catalog
+              key={job.id + ":" + job.revision + ":" + index}
+              job={job}
+              index={index}
+              order={o}
+              disabled={locked}
+              change={change}
+              correct={(path) => edit(index, path)}
             />
           )}
           {!quick && o && current?.dkv_dispatch && (

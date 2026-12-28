@@ -778,6 +778,142 @@
         ]
       }
     },
+    "/api/v1/toyota/imports/{id}/catalog/{order_index}": {
+      "get": {
+        "operationId": "vehicleCatalog",
+        "responses": {
+          "200": {
+            "description": "Potriviri din catalogul local pentru linia orderului în verificare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleCatalog"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cerere incorectă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acces refuzat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Import inexistent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versiune sau stare incompatibilă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Document prea mare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tip incompatibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Date de verificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limită atinsă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviciu indisponibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "order_index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ]
+      }
+    },
     "/api/v1/toyota/imports/{id}/source": {
       "get": {
         "operationId": "getPdf",
@@ -3325,6 +3461,130 @@
           "models"
         ],
         "title": "OpenAIAccess",
+        "type": "object"
+      },
+      "VehicleMatch": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "truck",
+              "trailer"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "header_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Header Index"
+          },
+          "observed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed"
+          },
+          "status": {
+            "enum": [
+              "known",
+              "new",
+              "conflict",
+              "single",
+              "ambiguous",
+              "unmatched",
+              "empty"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "candidates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Candidates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "header_index",
+          "observed",
+          "status",
+          "candidates"
+        ],
+        "title": "VehicleMatch",
+        "type": "object"
+      },
+      "VehicleCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "order_index": {
+            "title": "Order Index",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VehicleMatch"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "trucks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Trucks",
+            "type": "array"
+          },
+          "trailers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Trailers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "revision",
+          "order_index",
+          "enabled",
+          "line",
+          "items",
+          "trucks",
+          "trailers"
+        ],
+        "title": "VehicleCatalog",
         "type": "object"
       }
     }

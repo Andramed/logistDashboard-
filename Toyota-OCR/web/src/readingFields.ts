@@ -1,11 +1,13 @@
 import type { Operation, Order, OrderDraft, Reading } from "./api/contract";
 import { arrivalForEdit, setActionMoment } from "./reviewModel";
+import { guides, headerGuide, type FieldGuide } from "./fieldGuides";
 
 type Format = "text" | "note" | "date" | "time";
 type Field = {
   value: string | null;
   set: (order: OrderDraft, value: string | null) => void;
   hint?: string;
+  guide?: FieldGuide;
 };
 export type ReadingRow = {
   id: string;
@@ -105,6 +107,7 @@ export function readingGroups(
         value: draft[key],
         set: (o, v) => (o[key] = v),
         hint: shared,
+        guide: key === "order_ref" ? undefined : guides[key],
       });
     }
     simple("truck", "Camion");
@@ -130,6 +133,7 @@ export function readingGroups(
           ? {
               value: entry.reading,
               set: (o, v) => (o.header_codes[i].reading = v),
+              guide: headerGuide(entry.label),
               hint: op?.trailers.some((t) => t.label === entry.label)
                 ? undefined
                 : "Corectezi doar antetul. Verifică separat camionul și linia în „Corectează datele”.",
@@ -180,6 +184,7 @@ export function readingGroups(
           mapped && !loading
             ? {
                 value: a[key],
+                guide: guides[key],
                 set: (o, v) =>
                   setActionMoment(
                     o.actions[i],
@@ -225,6 +230,7 @@ export function readingGroups(
           mapped
             ? {
                 value: arrival && !target.arrival_role ? null : target[key],
+                guide: guides[key],
                 set: (o, v) => {
                   const item = arrival
                     ? arrivalForEdit(o.stops[i])

@@ -7,7 +7,7 @@ const qualities = {
   uncertain: "Incert",
   illegible: "Ilizibil",
   clear: "Clar",
-  missing: "Lipsă",
+  missing: "Lipsă în citirea OpenAI",
 };
 const sources = {
   printed: "Tipărit",
@@ -47,7 +47,7 @@ function invalidValue(text: string, format: ReadingRow["format"]) {
       date.toISOString().slice(0, 10) !== text ||
       text.startsWith("0000")
     )
-      return "Scrie o dată validă în format AAAA-LL-ZZ.";
+      return "Scrie o dată validă în format AAAA-LL-ZZ, de exemplu 2026-12-29.";
   }
 }
 
@@ -66,6 +66,7 @@ function InlineEditor({
 }) {
   const { name, original, format } = row;
   const field = row.field!;
+  const guide = field.guide;
   const form = useRef<HTMLFormElement>(null);
   const help = useId();
   // Textul tastat rămâne doar în acest rând până la o salvare explicită.
@@ -89,7 +90,7 @@ function InlineEditor({
   const attrs = {
     "aria-label": "Corectează " + name,
     "aria-invalid": !!error,
-    "aria-describedby": error || field.hint ? help : undefined,
+    "aria-describedby": guide || error || field.hint ? help : undefined,
     autoComplete: "off",
     spellCheck: false,
     value: text,
@@ -134,20 +135,12 @@ function InlineEditor({
         {format === "note" ? (
           <textarea rows={3} {...attrs} />
         ) : (
-          <input
-            {...attrs}
-            placeholder={
-              format === "time"
-                ? "HH:MM"
-                : format === "date"
-                  ? "AAAA-LL-ZZ"
-                  : "Nespecificat"
-            }
-          />
+          <input {...attrs} placeholder={guide?.example ?? "Nespecificat"} />
         )}
       </label>
-      {(field.hint || error) && (
+      {(guide || field.hint || error) && (
         <div className="readingHelp" id={help}>
+          {guide && <small>{guide.hint}</small>}
           {field.hint && <small>{field.hint}</small>}
           {error && <small role="alert">{error}</small>}
         </div>

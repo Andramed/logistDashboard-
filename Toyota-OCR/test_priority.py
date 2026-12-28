@@ -65,6 +65,38 @@ class PriorityTests(unittest.TestCase):
         self.a.time_to='24:01'
         self.assertIn('TIME',self.issues())
 
+    def test_action_date_guidance_keeps_the_draft_and_the_source_separate(self):
+        for value in ('29.12.2026', '2026-02-29', '2026-1-02'):
+            with self.subTest(value=value):
+                self.a.date=value
+                issue,=[i for i in issues_for(self.x,self.d,1) if i.code=='DATE']
+                self.assertEqual((issue.path,issue.level),('/orders/0/actions/0/date','block'))
+                self.assertIn('AAAA-LL-ZZ',issue.message)
+                self.assertIn('2026-12-29',issue.message)
+                self.assertEqual(self.a.date,value)
+                self.assertEqual(self.x.orders[0].actions[0].date.quality,'missing')
+        for value in (None,'2026-12-29','2028-02-29'):
+            self.a.date=value
+            self.assertNotIn('DATE',self.issues())
+
+    def test_stop_and_interval_guidance_keeps_existing_validation(self):
+        self.a.origin='body'
+        self.a.time,self.a.time_to='4:30','25:00'
+        stop=self.o.stops[0]
+        stop.date,stop.time_from='29.12.2026','04.30'
+        problems={i.path:i for i in issues_for(self.x,self.d,1) if i.code in ('DATE','TIME')}
+        self.assertEqual(set(problems),{'/orders/0/'+p for p in
+                         ('actions/0/time','actions/0/time_to','stops/0/date','stops/0/time_from')})
+        for issue in problems.values():
+            self.assertEqual(issue.level,'block')
+            self.assertIn('2026-12-29' if issue.code=='DATE' else '04:30',issue.message)
+        stop.date=None
+        stop.time_from=self.a.time='04:30'
+        self.a.time_to='05:15'
+        self.assertNotIn('TIME',self.issues())
+        issue,=[i for i in issues_for(self.x,self.d,1) if i.code=='DATE']
+        self.assertEqual(issue.level,'review')
+
     def test_body_validation_restored_only_without_corner(self):
         self.o.actions[1].time='30:99'
         self.o.stops[0].date='2026-02-31'

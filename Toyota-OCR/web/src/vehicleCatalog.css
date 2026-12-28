@@ -1,0 +1,82 @@
+.quick .vehicleCatalog {
+  margin: 12px 0;
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+  background: var(--soft);
+  color: #b9c9dd;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.vehicleCatalog .catalogTitle,
+.vehicleCatalog .catalogField {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.vehicleCatalog .catalogTitle,
+.vehicleCatalog b {
+  color: #e5eefb;
+  font-weight: 600;
+}
+.vehicleCatalog .catalogTitle svg {
+  width: 16px;
+  height: 16px;
+  color: var(--mint);
+}
+.vehicleCatalog .catalogText {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+}
+.catalogField[data-state="single"] .catalogText,
+.catalogField[data-state="ambiguous"] .catalogText {
+  flex-basis: 100%;
+}
+.vehicleCatalog .catalogField + .catalogField {
+  border-top: 1px solid var(--edge);
+  padding-top: 8px;
+}
+.catalogField[data-state="conflict"],
+.catalogField[data-state="ambiguous"],
+.catalogField[data-state="unmatched"] {
+  color: #ffd48a;
+}
+.catalogField[data-state="known"],
+.catalogField[data-state="edited"] {
+  color: var(--mint);
+}
+.quick .vehicleCatalog button,
+.quick .vehicleCatalog select {
+  min-height: 32px;
+  width: auto;
+  max-width: 100%;
+  padding: 5px 10px;
+  justify-self: start;
+  border-radius: 7px;
+  font-size: 13px;
+  background: #193b40;
+  color: #98f4e1;
+  border: 1px solid #31565d;
+  white-space: normal;
+}
+.quick .vehicleCatalog .catalogEdit,
+.quick .vehicleCatalog select {
+  color: #d7e6f9;
+  background: #131e2e;
+  border-color: #304159;
+}
+.quick .vehicleCatalog button:hover:not(:disabled) {
+  border-color: var(--mint);
+}
+@media (max-width: 640px) {
+  .quick .vehicleCatalog button,
+  .quick .vehicleCatalog select {
+    min-height: 42px;
+  }
+}
