@@ -64,6 +64,8 @@ export function describeError(code: string) {
 }
 
 const modelKey = "toyota.openaiModel";
+// Distinct de "" (acces valid, fără model ales) și null (sesiune nouă).
+const needsCheck = "check-required";
 
 function displayModel(id: string) {
   if (id.startsWith("gpt-5.4")) return "GPT-5.4";
@@ -78,9 +80,12 @@ export function useModel(
   const [choice, setChoice] = useState(() => sessionStorage.getItem(modelKey));
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState("");
+  // Reîncărcarea paginii poate aduce o listă veche dacă verificarea nu a ajuns la server.
   const models =
-    settings?.openai_models ??
-    (settings?.openai_model ? [settings.openai_model] : []);
+    choice === needsCheck
+      ? []
+      : (settings?.openai_models ??
+        (settings?.openai_model ? [settings.openai_model] : []));
   const preferred = choice ?? settings?.openai_model ?? "";
   const model = models.includes(preferred) ? preferred : "";
 
@@ -100,10 +105,7 @@ export function useModel(
     } catch (e) {
       const code =
         e instanceof ToyotaError ? e.problem.code : "OPENAI_CONNECTION";
-      if (code === "MODEL_UNAVAILABLE") {
-        update({ ...settings, openai_models: [] });
-        select("");
-      }
+      select(needsCheck);
       setMessage(describeError(code));
     } finally {
       setChecking(false);
@@ -133,7 +135,8 @@ export function Access({
         <p>{errors.MISSING_KEY} Păstrează cheia pe calculatorul tău.</p>
       </div>
     );
-  const checked = !!settings.openai_models?.length && !message;
+  const checked =
+    !!settings.openai_models?.length && !!models.length && !checking;
   return (
     <div className="aiInfo">
       <div className="aiLine">

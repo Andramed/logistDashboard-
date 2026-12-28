@@ -5,19 +5,22 @@ from http.client import HTTPException
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
+from threading import Lock
+import unicodedata
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener
 
 from dotenv import dotenv_values
 
 from budget import Ledger
-from domain import (Extraction, Job, OpenAIAccess, OpenAIBatch, Usage, check_evidence, draft_of,
-                    issues_for, readings)
+from domain import (Extraction, Job, OpenAIAccess, OpenAIBatch, Order, Reading, Usage,
+                    check_evidence, draft_of, issues_for, readings)
 from pdf_worker import OcrError, process_pdf
 from pilot import NoRedirect, decode
 from routing import MODELS, PRIVATE_MODELS, Plan, decision
-from toyota_rules import operations
+from toyota_rules import CORNERS, clock_time, marked_time, markers, operations
 
 ROOT = Path(__file__).resolve().parent
 API = 'https://api.openai.com/v1'
@@ -70,6 +73,47 @@ def recognition_plan(job, model=MODEL):
     ])
 
 
+def _uncertain(reading: Reading):
+    # Validăm propunerea înainte de salvare. Păstrăm textul, pagina și sursa.
+    if reading.quality in ('clear', 'uncertain'):
+        reading.value = None
+        reading.quality = 'uncertain'
+
+
+def _check_time(note: Reading, reading: Reading) -> bool:
+    if reading.quality != 'clear' or reading.page != note.page or not clock_time(reading.value):
+        return False
+    # Nu confundăm „Check 2026-12-17” cu 20:26 sau „17.12.2026” cu 17:12.
+    text = re.sub(r'\b\d{1,4}([./-])\d{1,2}\1\d{1,4}\b', ' ', note.raw or '')
+    hour, minute = reading.value.split(':')
+    hour = '0?' + hour[1] if hour.startswith('0') else hour
+    raised = minute.translate(str.maketrans('0123456789', '⁰¹²³⁴⁵⁶⁷⁸⁹'))
+    return (marked_time(text, reading.value, 'check')
+            or bool(re.search(rf'(?<!\w){hour}(?:\s*[:.]\s*{minute}|{raised})(?!\w)', text)))
+
+
+def _validate_private_fields(order: Order):
+    identifiers = [order.order_ref, order.route, order.truck, order.trailer, *order.references]
+    identifiers.extend(code.reading for code in order.header_codes)
+    for reading in identifiers:
+        if '?' in unicodedata.normalize('NFKC', (reading.raw or '') + (reading.value or '')):
+            _uncertain(reading)
+    for action in order.actions:
+        note = action.note
+        if action.origin not in CORNERS or (markers(note.raw) or [action.kind]) != ['check']:
+            continue
+        if note.quality == 'clear':
+            note.value = note.raw
+        if action.date.raw and (action.date.page != note.page or action.date.raw not in (note.raw or '')):
+            _uncertain(action.date)
+        if not _check_time(note, action.time):
+            _uncertain(action.time)
+            _uncertain(action.time_to)
+            action.time_role = 'unknown'
+        elif not _check_time(note, action.time_to):
+            _uncertain(action.time_to)
+
+
 def source_pages(result: Extraction, pages: list[int]):
     """Schema numerotează doar imaginile trimise. Mapăm dovezile în PDF-ul local."""
     check_evidence(result, len(pages))
@@ -81,6 +125,7 @@ def source_pages(result: Extraction, pages: list[int]):
             reading.page = pages[reading.page - 1]
     for order in result.orders:
         order.pages = sorted({pages[i - 1] for i in order.pages})
+        _validate_private_fields(order)
     result.unassigned_pages = [pages[i - 1] for i in result.unassigned_pages]
     return result
 
@@ -122,6 +167,7 @@ class OpenAIOrders:
         self.config = config
         self.ledger = ledger
         self.models: list[str] | None = None
+        self._access_lock = Lock()
         self.instructions = (ROOT / 'prompt.txt').read_text(encoding='utf-8') + (
             '\nThe document is supplied as one or more page images. Number ONLY the supplied '
             'images consecutively from 1 in input order, for every page reference. '
@@ -160,6 +206,10 @@ class OpenAIOrders:
 
     def check_access(self):
         # Doar o interogare de metadate. Nu expunem alte modele ale proiectului.
+        # None permite modelul inițial. După o eroare trebuie să rămână lista goală.
+        pending: list[str] = []
+        with self._access_lock:
+            self.models = pending
         data = self._request('/models').get('data')
         if not isinstance(data, list):
             raise ServiceError('INVALID_MODEL_LIST')
@@ -168,9 +218,11 @@ class OpenAIOrders:
         if MODEL.name in listed:
             listed.discard('gpt-5.4')  # O singură opțiune 5.4, preferăm versiunea fixată.
         allowed = [key for key in PRIVATE_MODELS if key in listed]
-        self.models = allowed
-        if not allowed:
-            raise ServiceError('MODEL_UNAVAILABLE')
+        with self._access_lock:
+            # Ignorăm un răspuns întârziat dacă altă filă a început o verificare nouă.
+            if self.models is not pending or not allowed:
+                raise ServiceError('MODEL_UNAVAILABLE')
+            self.models = allowed
         return OpenAIAccess(model=MODEL.name if MODEL.name in allowed else None, models=allowed)
 
     def resolve(self, name):

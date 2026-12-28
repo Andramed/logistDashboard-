@@ -352,6 +352,61 @@ test("OpenAI · modele diferite în proiect, alegere explicită la pierderea acc
   ]);
 });
 
+for (const error of ["401", "conexiune"]) {
+  test(`OpenAI · reverificare eșuată (${error}), model și acord noi`, async ({
+    page,
+  }) => {
+    let attempts = 0;
+    page.on("request", (request) => {
+      if (request.url().endsWith("/recognize")) attempts++;
+    });
+    await start(page);
+    await button(page, "Verifică accesul").click();
+    const model = page.getByRole("combobox", { name: "Model OpenAI" });
+    await model.selectOption("gpt-6.2-sol");
+    await upload(page, 6);
+    await consent(page).check();
+    await expect(send(page)).toBeEnabled();
+    await page.route(
+      "**/openai/check",
+      (route) =>
+        error === "401"
+          ? route.fulfill({
+              status: 503,
+              json: { code: "OPENAI_HTTP_401", message: "test", issues: [] },
+            })
+          : route.abort(),
+      { times: 1 },
+    );
+    await button(page, "Verifică accesul").click();
+    await expect(page.getByRole("alert")).toContainText(
+      error === "401" ? "nu a acceptat cheia" : "nu am putut contacta",
+      { ignoreCase: true },
+    );
+    await expect(consent(page)).not.toBeChecked();
+    await expect(consent(page)).toBeDisabled();
+    await expect(send(page)).toBeDisabled();
+    await expect(model).toHaveValue("");
+    await expect(model).toBeDisabled();
+    // Cererea interceptată nu a ajuns la server. Setările conțin lista veche.
+    await page.reload();
+    await expect(model).toHaveValue("");
+    await expect(model).toBeDisabled();
+    await expect(consent(page)).toBeDisabled();
+    await expect(send(page)).toBeDisabled();
+    await button(page, "Verifică accesul").click();
+    await expect(page.getByText("Acces la model verificat")).toBeVisible();
+    await expect(model).toHaveValue("");
+    await expect(consent(page)).toBeDisabled();
+    await model.selectOption("gpt-6.2-sol");
+    await expect(consent(page)).not.toBeChecked();
+    await expect(send(page)).toBeDisabled();
+    await consent(page).check();
+    await expect(send(page)).toBeEnabled();
+    expect(attempts).toBe(0);
+  });
+}
+
 test("OpenAI · verificare și confirmare locală explicită, fără o nouă analiză", async ({
   page,
 }) => {

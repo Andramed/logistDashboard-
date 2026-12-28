@@ -7,6 +7,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 import tempfile
+from threading import Event
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -143,6 +144,154 @@ class PrivateTest(unittest.TestCase):
         with self.assertRaisesRegex(ServiceError, 'INVALID_MODEL_LIST'):
             self.provider.check_access()
         self.assertTrue(all(c.args[0].data is None for c in self.open.call_args_list))
+
+    def test_failed_recheck_blocks_previous_and_default_model_until_success(self):
+        job = self.store.upload(self.pdf, 'private')[1]
+        other = 'gpt-6.2-sol'
+        allowed = {'data': [{'id': MODEL.name}, {'id': other}]}
+        for response, code in [
+            (TimeoutError(), 'OPENAI_CONNECTION'),
+            (HTTPError('unused', 401, 'test', {}, BytesIO()), 'OPENAI_HTTP_401'),
+            ({'data': {}}, 'INVALID_MODEL_LIST'),
+            ({'data': []}, 'MODEL_UNAVAILABLE'),
+        ]:
+            with self.subTest(code=code):
+                self.replies(allowed, response)
+                self.provider.check_access()
+                self.assertEqual(self.provider.resolve(other).name, other)
+                with self.assertRaisesRegex(ServiceError, code):
+                    self.provider.check_access()
+                self.assertEqual(self.provider.models, [])
+                for model in (other, MODEL.name, None):
+                    self.rejected('MODEL_UNAVAILABLE', self.begin, job, [1], True, model)
+                self.assertEqual(self.store.get(job.id), job)
+        self.replies(allowed)
+        self.provider.check_access()
+        self.rejected('APPROVAL_REQUIRED', self.begin, job, [1], False, other)
+        self.assertEqual(self.provider.resolve(other).name, other)
+        self.assertTrue(all(call.args[0].full_url == API + '/models' for call in self.open.call_args_list))
+        self.assertEqual(self.ledger.report().pools[1].reserved, 0)
+
+    def test_late_model_list_cannot_reverse_a_newer_failed_check(self):
+        started, release = Event(), Event()
+
+        def delayed(request, timeout):
+            self.assertEqual(request.full_url, API + '/models')
+            started.set()
+            self.assertTrue(release.wait(5))
+            return BytesIO(json.dumps({'data': [{'id': MODEL.name}]}).encode())
+
+        self.open.side_effect = delayed
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            previous = pool.submit(self.provider.check_access)
+            try:
+                self.assertTrue(started.wait(5))
+                self.replies(TimeoutError())
+                with self.assertRaisesRegex(ServiceError, 'OPENAI_CONNECTION'):
+                    self.provider.check_access()
+            finally:
+                release.set()
+            with self.assertRaisesRegex(ServiceError, 'MODEL_UNAVAILABLE'):
+                previous.result()
+        self.assertEqual(self.provider.models, [])
+        self.assertEqual(self.open.call_count, 2)
+
+    def test_question_marks_are_not_digits_in_private_identifiers(self):
+        result = header_test()
+        item = result.orders[0]
+
+        # Simulăm un răspuns contradictoriu, cu cifre inventate și calitate „clear”.
+        def guess(raw, value):
+            return item.route.model_copy(update={'raw': raw, 'value': value})
+
+        item.order_ref = guess('TEST-0?', 'TEST-09')
+        item.route = guess('DKV5 0?', 'DKV509')
+        item.truck = guess('LTM 0?7', 'LTM007')
+        item.trailer = guess('00?7', '0007')
+        item.header_codes[0].reading = item.truck.model_copy()
+        item.header_codes[1].reading = item.trailer.model_copy()
+        item.header_codes[2].reading = guess('0012', '0012')
+        item.references = [guess('R?1', 'R01'), guess('R002', 'R002')]
+        self.replies(COUNT, completion(result))
+        job = self.finish(self.store.upload(self.pdf, 'private')[1], [3])
+        draft, op = job.draft.orders[0], job.operations[0]
+        self.assertEqual((draft.order_ref, draft.route, draft.truck, draft.trailer), (None,) * 4)
+        self.assertEqual([c.reading for c in draft.header_codes], [None, None, '0012'])
+        self.assertEqual(draft.references, [None, 'R002'])
+        self.assertEqual((op.line_number, op.fleet_number, op.current_trailer), (None,) * 3)
+        self.assertEqual(op.next_trailer, '0012')
+        original = job.extraction.orders[0]
+        self.assertEqual((original.route.raw, original.route.page), ('DKV5 0?', 3))
+        self.assertEqual((original.route.quality, original.route.value), ('uncertain', None))
+        self.assertEqual(original.header_codes[1].reading.raw, '00?7')
+        self.assertIn('/extraction/orders/0/route', [i.path for i in job.issues if i.code == 'CHECK_SOURCE'])
+        draft.route = 'DKV501'
+        saved = self.store.apply(job.id, Update(revision=job.revision, draft=job.draft))
+        restored = self.store.get(job.id)
+        self.assertEqual(restored.draft.orders[0].route, 'DKV501')
+        self.assertEqual(restored.extraction, saved.extraction)
+        self.assertEqual(restored.extraction, job.extraction)
+        self.assertEqual(self.open.call_count, 2)
+
+    def test_check_without_written_time_cannot_inherit_another_interval(self):
+        result = header_test()
+        order = result.orders[0]
+        check = order.actions[0]
+        check.note.raw, check.note.value = 'Check', 'Check 23:40'
+        check.kind = 'check'
+        check.date = order.stops[0].date.model_copy()
+        check.time = order.stops[0].time_from.model_copy()
+        check.time_to = order.stops[1].time_from.model_copy()
+        check.time_role = 'appointment'
+        order.actions.append(check.model_copy(deep=True))
+        other = order.actions[1]
+        other.origin, other.kind = 'body', 'loading'
+        other.note.raw = other.note.value = 'Loading 23:40 – 03:15'
+        self.replies(COUNT, completion(result))
+        job = self.finish(self.store.upload(self.pdf, 'private')[1], [1])
+        draft, op = job.draft.orders[0], job.operations[0]
+        action, = op.stages
+        self.assertEqual((action.task, action.needs_stage_check), ('check', True))
+        self.assertEqual(draft.actions[0].note, 'Check')
+        self.assertIsNone(action.date)
+        self.assertEqual((action.time, action.time_to, action.time_role), (None, None, 'unknown'))
+        self.assertIsNone(draft.actions[0].time)
+        self.assertEqual((draft.actions[1].time, draft.actions[1].time_to), ('23:40', '03:15'))
+        self.assertEqual(op.suppressed_action_indices, [1])
+        self.assertEqual(draft.stops[0].time_from, '23:40')
+        self.assertEqual(job.extraction.orders[0].actions[0].time.raw, '23:40')
+        draft.actions[0].time, draft.actions[0].time_role = '01:20', 'check'
+        saved = self.store.apply(job.id, Update(revision=job.revision, draft=job.draft))
+        self.assertEqual(saved.operations[0].stages[0].time, '01:20')
+        self.assertEqual(saved.extraction, job.extraction)
+        self.assertEqual(self.open.call_count, 2)
+
+    def test_check_with_a_date_does_not_turn_it_into_a_time(self):
+        result = header_test()
+        order = result.orders[0]
+        order.actions.append(order.actions[0].model_copy(deep=True))
+        for action, day, guess in zip(order.actions, ['2026-12-17', '17.12.2026'], ['20:26', '17:12']):
+            action.note.raw = action.note.value = 'Check ' + day
+            action.date = order.stops[0].date.model_copy(update={'raw': day})
+            action.time.raw = action.time.value = guess
+            action.kind = 'check'
+        self.replies(COUNT, completion(result))
+        job = self.finish(self.store.upload(self.pdf, 'private')[1], [1])
+        self.assertEqual([(s.date, s.time) for s in job.operations[0].stages], [('2026-12-17', None)] * 2)
+
+    def test_check_preserves_its_own_written_time_only(self):
+        result = header_test()
+        for note, end in [('Check 00³⁰ – 01:05', '01:05'), ('Check 00:30', None)]:
+            with self.subTest(note=note):
+                check = result.orders[0].actions[0]
+                check.origin, check.kind = 'upper_left', 'other'
+                check.note.raw = check.note.value = note
+                check.time_role = 'check'
+                check.time_to = check.time.model_copy(update={'raw': '01:05', 'value': '01:05'})
+                self.replies(COUNT, completion(result))
+                job = self.finish(self.store.upload(document(2 if end else 3), 'private')[1], [1])
+                stage, = job.operations[0].stages
+                self.assertEqual((stage.task, stage.time, stage.time_to), ('check', '00:30', end))
 
     def test_private_model_bound_to_each_approved_batch_and_shared_ledger(self):
         job = self.store.upload(self.pdf, 'private')[1]
