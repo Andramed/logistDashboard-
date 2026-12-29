@@ -1,0 +1,103 @@
+.review details.dkvPoints,
+.dkvPoints {
+  margin: 12px 0;
+  padding: 11px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: #152233;
+  color: #dbe6f5;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dkvPoints > summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  position: relative;
+  padding-right: 18px;
+  margin: 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.dkvPoints > summary::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.dkvPoints[open] > summary::after {
+  transform: rotate(225deg);
+}
+.dkvPoints > summary svg {
+  width: 15px;
+  height: 15px;
+  vertical-align: text-bottom;
+  color: var(--mint);
+}
+.dkvPoints > summary b {
+  color: var(--mint);
+  font-size: 12px;
+}
+.dkvPoints[data-warning="true"] > summary b {
+  color: #ffd489;
+}
+details.dkvPoints[data-warning="true"] {
+  border-left: 3px solid #ffd489;
+}
+.dkvPoints p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #c5d4e8;
+}
+.dkvCompare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+.dkvCompare ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dkvCompare li {
+  padding: 6px 0;
+  border-top: 1px solid var(--edge);
+}
+.dkvCompare li small {
+  display: block;
+  margin: 0;
+  color: #b1c5df;
+}
+.dkvPoints button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 6px 10px;
+  margin: 8px 8px 0 0;
+  color: #a7f0e6;
+  background: #193b40;
+  border: 1px solid #31565d;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.dkvCompare li button {
+  margin: -3px 0;
+  display: block;
+  padding: 3px 0;
+  text-align: left;
+  background: none;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dkvReceipt {
+  text-align: left;
+  min-width: 0;
+}

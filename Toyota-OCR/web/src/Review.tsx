@@ -2,6 +2,7 @@ import { count, Summary } from "./Summary";
 import { useEffect, useRef, useState } from "react";
 import { OrderOverview, ReviewActions } from "./QuickReview";
 import { Catalog } from "./VehicleCatalog";
+import { DkvPanel, isDkvLine, reviewIssues, useDkvPoints } from "./DkvPoints";
 import {
   ArrowLeft,
   Save,
@@ -68,6 +69,7 @@ export default function Review({
 }) {
   const [draft, setDraft] = useState(job.draft!);
   const quick = job.mode === "private";
+  const dkv = useDkvPoints(job);
   const startAt = Math.max(
     0,
     firstNewOrder ??
@@ -111,10 +113,11 @@ export default function Review({
     structure || JSON.stringify(job.draft) !== JSON.stringify(draft);
   const opAt = (i: number) =>
     structure ? undefined : job.operations.find((x) => x.order_index === i);
+  const currentIssues = reviewIssues(job, dkv.data?.items);
   const issues = (i: number) =>
     structure
       ? []
-      : job.issues.filter(
+      : currentIssues.filter(
           (x) =>
             x.path.startsWith("/orders/" + i + "/") ||
             x.path === "/orders/" + i ||
@@ -547,6 +550,7 @@ export default function Review({
     return (
       <Summary
         job={job}
+        dkv={dkv}
         draft={draft}
         origins={origins}
         checked={checked}
@@ -599,6 +603,7 @@ export default function Review({
   }
   const activeIssues = o ? issues(index) : [];
   const previous = job.draft!.orders[index];
+  const comparison = dkv.data?.items.find((item) => item.order_index === index);
   const changedTask =
     dirty &&
     o &&
@@ -849,6 +854,23 @@ export default function Review({
               correct={(path) => edit(index, path)}
             />
           )}
+          {quick &&
+            o &&
+            previous &&
+            !structure &&
+            !conflict &&
+            (comparison ? (
+              <DkvPanel
+                key={job.revision + ":" + index}
+                item={comparison}
+                order={o}
+                saved={previous}
+                disabled={locked}
+                correct={(path) => edit(index, path)}
+              />
+            ) : (
+              isDkvLine(current?.line_number) && dkv.failure
+            ))}
           {!quick && o && current?.dkv_dispatch && (
             <Dispatch
               order={o}
@@ -893,7 +915,9 @@ export default function Review({
                     {activeIssues
                       .filter(
                         (x) =>
-                          x.level === "review" && x.code !== "CHECK_SOURCE",
+                          x.level === "review" &&
+                          x.code !== "CHECK_SOURCE" &&
+                          !(comparison && x.code === "DKV_POINTS"),
                       )
                       .map((x, i) => (
                         <p key={i} className="reviewWarning">

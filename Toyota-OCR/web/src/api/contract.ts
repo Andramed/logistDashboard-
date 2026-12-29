@@ -282,3 +282,33 @@ export interface VehicleCatalog {
   trucks: Array<string>;
   trailers: Array<string>;
 }
+
+export interface DkvComparison {
+  order_index: number;
+  family: "DKV1" | "DKV5";
+  points: Array<DkvPoint>;
+  reference: Array<string>;
+  reference_version: number;
+  observations: number;
+  eligible: boolean;
+  status: "unconfigured" | "match" | "different" | "reversed" | "missing" | "extra" | "sequence" | "uncertain" | "conflict";
+  message: string;
+}
+
+export interface DkvPoint {
+  stop_index: number;
+  role: "pickup" | "delivery" | "unknown";
+  site: string | null;
+  uncertain: boolean;
+}
+
+export interface DkvReview {
+  revision: number;
+  items: Array<DkvComparison>;
+}
+
+export interface SetDkvReference {
+  revision: number;
+  order_index: number;
+  reference_version: number;
+}

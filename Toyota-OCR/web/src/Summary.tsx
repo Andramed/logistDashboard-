@@ -14,6 +14,13 @@ import {
   ToyotaError,
 } from "./api/toyota";
 import type { Job, Draft, Issue } from "./api/contract";
+import {
+  DkvReceipt,
+  hasDkvWarning,
+  isDkvLine,
+  reviewIssues,
+  type useDkvPoints,
+} from "./DkvPoints";
 import { reviewStatus } from "./reviewModel";
 import "./summary.css";
 
@@ -31,6 +38,7 @@ export function count(n: number) {
 
 type Props = {
   job: Job;
+  dkv: ReturnType<typeof useDkvPoints>;
   draft: Draft;
   checked: number[];
   dirty: boolean;
@@ -42,6 +50,7 @@ type Props = {
 
 export function Summary({
   job,
+  dkv,
   draft,
   checked,
   dirty,
@@ -56,13 +65,22 @@ export function Summary({
   const running = useRef(false);
   const { orders, unassigned_pages, unassigned_notes } = draft;
   const quick = job.mode === "private";
+  const points = dkv.data?.items;
+  const checkPoints =
+    quick &&
+    !dirty &&
+    job.operations.some(
+      (o) =>
+        isDkvLine(o.line_number) &&
+        orders[o.order_index]?.decision === "include",
+    );
   const decided = orders.filter((_, i) => !quick || checked.includes(i));
   const included = decided.filter((d) => d.decision === "include").length;
   const excluded = decided.filter((d) => d.decision === "exclude").length;
   const pending = orders.length - included - excluded;
   const analyzed = analyzedPages(job).size;
   // Server issues refer only to the last saved order indices.
-  const issues = dirty ? [] : job.issues;
+  const issues = dirty ? [] : reviewIssues(job, points);
   const blocks = issues.filter((x) => x.level === "block");
   const warnings = issues.filter((x) => x.level === "review");
   // Toate citirile manuale generează același avertisment. Un singur
@@ -84,6 +102,7 @@ export function Summary({
     job.mode !== "openai_test" &&
     job.status === "review" &&
     included > 0 &&
+    (!checkPoints || !!points) &&
     !pending &&
     !blocks.length &&
     orders.every((_, i) => checked.includes(i)) &&
@@ -97,6 +116,25 @@ export function Summary({
       const settings = await api.settings();
       if (!modeAllowed(settings, job.mode))
         throw Error("Verifică disponibilitatea serverului local.");
+      if (checkPoints && points) {
+        const latest = await api.dkvPoints(job.id);
+        if (
+          latest.revision === job.revision &&
+          latest.items.some(
+            (item, i) =>
+              orders[item.order_index]?.decision === "include" &&
+              (item.reference_version !== points[i]?.reference_version ||
+                item.status !== points[i]?.status),
+          )
+        ) {
+          dkv.update(latest);
+          accept(false);
+          report(
+            "Referința DKV s-a schimbat. Verifică din nou punctele înainte de confirmare.",
+          );
+          return;
+        }
+      }
       const result = await api.confirm(job.id, {
         revision: job.revision,
         checked_orders: [...checked].sort((a, b) => a - b),
@@ -232,6 +270,18 @@ export function Summary({
                       .join(" / ") || "Remorcă · " + (d.trailer || "—")}
                   </small>
                 )}
+                {!dirty &&
+                  d.decision === "include" &&
+                  points
+                    ?.filter((item) => item.order_index === i)
+                    .map((item) => (
+                      <small key={i}>
+                        {item.family} ·{" "}
+                        {item.points.map((v) => v.site || "Neclar").join(" → ")}
+                        {item.status === "unconfigured" &&
+                          " · Prima referință la confirmare"}
+                      </small>
+                    ))}
               </div>
               <div>
                 {quick ? (
@@ -322,7 +372,7 @@ export function Summary({
               <label className="consent">
                 <input
                   type="checkbox"
-                  disabled={busy}
+                  disabled={busy || (checkPoints && !points)}
                   checked={accepted}
                   onChange={(e) => accept(e.target.checked)}
                 />
@@ -341,6 +391,20 @@ export function Summary({
               exclus.
             </p>
           )}
+          {checkPoints &&
+            !points &&
+            (dkv.failure ?? <p>Se verifică punctele DKV…</p>)}
+          {!dirty &&
+            points?.some(
+              (item) =>
+                orders[item.order_index]?.decision === "include" &&
+                hasDkvWarning(item),
+            ) && (
+              <p>
+                Confirmarea păstrează observațiile clare. Referințele DKV
+                existente rămân neschimbate.
+              </p>
+            )}
           <button
             className="primary"
             disabled={!ready || busy}
@@ -377,6 +441,7 @@ export function Receipt({ job }: { job: Job }) {
       {job.saved_ids.map((id) => (
         <code key={id}>{id}</code>
       ))}
+      {job.mode === "private" && <DkvReceipt key={job.id} job={job} />}
     </div>
   );
 }

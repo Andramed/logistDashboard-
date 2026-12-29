@@ -13,6 +13,7 @@ from openai_orders import OpenAIOrders, ServiceError, append_orders, total_usage
 from pilot import SAMPLE_SHA, make_review, new_job, require_sample, sample_result
 from toyota_rules import operations, sync_trailer
 import vehicle_catalog
+import dkv_points
 
 
 class ImportErrorResponse(Exception):
@@ -44,6 +45,7 @@ class Store:
         if self.provider is not None:
             with self.connection(write=True) as db:
                 vehicle_catalog.migrate(db)
+                dkv_points.migrate(db)
 
     @contextmanager
     def connection(self, write=False):
@@ -108,6 +110,29 @@ class Store:
     def get(self, job_id):
         with self.connection() as db:
             return self.row(db, job_id)[0]
+
+    def dkv_review(self, job_id, command=None):
+        with self.connection(write=command is not None) as db:
+            if command is None:
+                db.execute("BEGIN")
+            job, _ = self.row(db, job_id)
+            if job.mode != "private":
+                raise ImportErrorResponse(403, "PRIVATE_ONLY", "Referințele DKV sunt disponibile doar în modul privat.")
+            if job.status not in ("review", "confirmed") or not job.draft:
+                raise ImportErrorResponse(409, "WRONG_STATE", "Punctele sunt disponibile după citirea documentului.")
+            view = dkv_points.review(db, job)
+            if command is None:
+                return view
+            if job.status != "confirmed":
+                raise ImportErrorResponse(409, "WRONG_STATE", "Confirmă întâi importul.")
+            item = next((v for v in view.items if v.order_index == command.order_index), None)
+            if not item:
+                raise ImportErrorResponse(422, "DKV_SOURCE", "Alege un order DKV1 sau DKV5 inclus în import.")
+            if command.revision != job.revision or command.reference_version != item.reference_version:
+                raise ImportErrorResponse(409, "STALE_REFERENCE", "Referința s-a schimbat. Reîncarcă și verifică punctele.")
+            if not dkv_points.replace(db, job, item):
+                raise ImportErrorResponse(422, "DKV_INCOMPLETE", "Referința necesită un traseu complet și clar, în ordine.")
+            return dkv_points.review(db, job)
 
     def catalog(self, job_id, order_index):
         with self.connection() as db:
@@ -252,8 +277,10 @@ class Store:
                     sync_trailer(order)
                 job.operations = operations(job.draft)
                 job.issues = issues_for(job.extraction, job.draft, job.page_count)
+                job.issues.extend(dkv_points.warnings(db, job))
             elif isinstance(command, Confirm):
                 job.issues = issues_for(job.extraction, job.draft, job.page_count)
+                job.issues.extend(dkv_points.warnings(db, job))
                 if any(issue.level == "block" for issue in job.issues):
                     raise ImportErrorResponse(422, "BLOCKED", "Corectează erorile.", job.issues)
                 if (sorted(command.checked_orders) != list(range(len(job.draft.orders)))
@@ -268,6 +295,7 @@ class Store:
                 job.status = "confirmed"
                 confirmation = command.model_dump_json()
                 vehicle_catalog.learn(db, job)
+                dkv_points.learn(db, job)
             else:
                 raise TypeError("Comandă necunoscută")
             job.revision += 1

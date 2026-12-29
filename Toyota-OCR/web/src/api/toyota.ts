@@ -1,4 +1,4 @@
-import type { Confirm, Draft, Job, OpenAIAccess, Plan, Problem, Settings, Snapshot, Start, Update, VehicleCatalog } from "./contract";
+import type { Confirm, DkvReview, Draft, Job, OpenAIAccess, Plan, Problem, SetDkvReference, Settings, Snapshot, Start, Update, VehicleCatalog } from "./contract";
 
 export const API_ROOT = "/api/v1/toyota";
 const SAMPLE_SHA = "7087ff0083f44a470e6185952f61af157c09ad61d5f0f61cc6ceb90afa6d8a32";
@@ -115,6 +115,12 @@ export function createToyotaApi(send: Fetcher = (url, options) => fetch(url, opt
     job: (id: string, signal?: AbortSignal) => json<Job>(importPath(id), { signal }),
     catalog: (id: string, index: number, signal?: AbortSignal) =>
       json<VehicleCatalog>(importPath(id) + "/catalog/" + index, { signal }),
+    dkvPoints: (id: string, signal?: AbortSignal) =>
+      json<DkvReview>(importPath(id) + "/dkv-points", { signal }),
+    setDkvReference: (id: string, data: SetDkvReference) =>
+      json<DkvReview>(importPath(id) + "/dkv-points", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+      }),
     plan: (id: string, signal?: AbortSignal, model?: string) =>
       json<Plan>(importPath(id) + "/plan" + (model ? "?model=" + encodeURIComponent(model) : ""), { signal }),
     async preview(id: string, page: number, signal?: AbortSignal) {

@@ -6,6 +6,7 @@ import json
 from domain import Extraction, Order, Job, Settings, Start, Update, Confirm, Problem, OpenAIAccess
 from pilot import make_review, new_job, HERE
 from vehicle_catalog import VehicleCatalog
+from dkv_points import DkvReview, SetDkvReference
 
 def save(name,value):
     p=HERE/name
@@ -66,7 +67,7 @@ def toyota_demo():
 
 def spec():
     defs={}
-    for c in (Job,Settings,Start,Update,Confirm,Problem,Snapshot,Plan,OpenAIAccess,VehicleCatalog):
+    for c in (Job,Settings,Start,Update,Confirm,Problem,Snapshot,Plan,OpenAIAccess,VehicleCatalog,DkvReview,SetDkvReference):
         schema=c.model_json_schema(ref_template='#/components/schemas/{model}')
         defs.update(schema.pop('$defs',{}));defs[c.__name__]=schema
     paths={}
@@ -103,6 +104,10 @@ def spec():
     op('get','/imports/{id}','getJob',ok)
     op('get','/imports/{id}/catalog/{order_index}','vehicleCatalog',
        {200:('Potriviri din catalogul local pentru linia orderului în verificare','VehicleCatalog')})
+    op('get','/imports/{id}/dkv-points','compareDkvPoints',
+       {200:('Compararea punctelor DKV1 și DKV5 cu referințele locale','DkvReview')})
+    op('put','/imports/{id}/dkv-points','setDkvReference',
+       {200:('Referință aleasă dintr-un order confirmat','DkvReview')},'SetDkvReference')
     op('get','/imports/{id}/source','getPdf',{200:('Original','pdf')})
     op('get','/imports/{id}/preview/{page}','previewPage',{200:('Imagine pregătită local','jpeg')})
     op('post','/imports/{id}/recognize','startRecognition',{202:('Prelucrare','Job')},'Start')

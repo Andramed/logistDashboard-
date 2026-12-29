@@ -16,6 +16,7 @@ import uvicorn
 from budget import Ledger
 from budget_panel import panel
 from domain import Confirm, Start, Update
+from dkv_points import SetDkvReference
 from openai_orders import MAX_PAGES, MODEL, OpenAIOrders, ServiceError, recognition_plan
 from local_store import ImportErrorResponse, Store
 from pilot import SETTINGS, sample_result
@@ -145,6 +146,14 @@ def create_app(directory, *, config=None, session_token=None, web_dist=None):
     @app.get(BASE + "/imports/{job_id}/catalog/{order_index}")
     def catalog(job_id: str, order_index: int):
         return store.catalog(job_id, order_index)
+
+    @app.get(BASE + "/imports/{job_id}/dkv-points")
+    def dkv_review(job_id: str):
+        return store.dkv_review(job_id)
+
+    @app.put(BASE + "/imports/{job_id}/dkv-points")
+    def set_dkv_reference(job_id: str, data: bytes = Depends(body)):
+        return store.dkv_review(job_id, decode(SetDkvReference, data))
 
     @app.get(BASE + "/imports/{job_id}/plan")
     def get_plan(job_id: str, model: str | None = None):

@@ -914,6 +914,268 @@
         ]
       }
     },
+    "/api/v1/toyota/imports/{id}/dkv-points": {
+      "get": {
+        "operationId": "compareDkvPoints",
+        "responses": {
+          "200": {
+            "description": "Compararea punctelor DKV1 și DKV5 cu referințele locale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DkvReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cerere incorectă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acces refuzat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Import inexistent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versiune sau stare incompatibilă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Document prea mare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tip incompatibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Date de verificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limită atinsă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviciu indisponibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "put": {
+        "operationId": "setDkvReference",
+        "responses": {
+          "200": {
+            "description": "Referință aleasă dintr-un order confirmat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DkvReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cerere incorectă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acces refuzat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Import inexistent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versiune sau stare incompatibilă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Document prea mare",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tip incompatibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Date de verificat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limită atinsă",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviciu indisponibil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDkvReference"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
     "/api/v1/toyota/imports/{id}/source": {
       "get": {
         "operationId": "getPdf",
@@ -3585,6 +3847,168 @@
           "trailers"
         ],
         "title": "VehicleCatalog",
+        "type": "object"
+      },
+      "DkvComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "order_index": {
+            "title": "Order Index",
+            "type": "integer"
+          },
+          "family": {
+            "enum": [
+              "DKV1",
+              "DKV5"
+            ],
+            "title": "Family",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/DkvPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "reference": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reference",
+            "type": "array"
+          },
+          "reference_version": {
+            "title": "Reference Version",
+            "type": "integer"
+          },
+          "observations": {
+            "title": "Observations",
+            "type": "integer"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "unconfigured",
+              "match",
+              "different",
+              "reversed",
+              "missing",
+              "extra",
+              "sequence",
+              "uncertain",
+              "conflict"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_index",
+          "family",
+          "points",
+          "reference",
+          "reference_version",
+          "observations",
+          "eligible",
+          "status",
+          "message"
+        ],
+        "title": "DkvComparison",
+        "type": "object"
+      },
+      "DkvPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "stop_index": {
+            "title": "Stop Index",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "pickup",
+              "delivery",
+              "unknown"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "uncertain": {
+            "title": "Uncertain",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stop_index",
+          "role",
+          "site",
+          "uncertain"
+        ],
+        "title": "DkvPoint",
+        "type": "object"
+      },
+      "DkvReview": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DkvComparison"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "revision",
+          "items"
+        ],
+        "title": "DkvReview",
+        "type": "object"
+      },
+      "SetDkvReference": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "order_index": {
+            "title": "Order Index",
+            "type": "integer"
+          },
+          "reference_version": {
+            "title": "Reference Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "order_index",
+          "reference_version"
+        ],
+        "title": "SetDkvReference",
         "type": "object"
       }
     }

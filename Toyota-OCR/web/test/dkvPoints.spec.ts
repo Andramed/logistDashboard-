@@ -1,0 +1,284 @@
+import { expect, test, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+
+// Instanța temporară din ui_test_server.py folosește transportul fictiv.
+const home = "http://127.0.0.1:8768/toyota/import#session=playwright-session";
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+const panel = (page: Page) => page.locator(".review .dkvPoints");
+const receipt = (page: Page) =>
+  page.getByRole("region", { name: "Referințe DKV locale" });
+
+async function upload(page: Page, label: string) {
+  const python =
+    process.platform === "win32"
+      ? ".venv\\Scripts\\python.exe"
+      : ".venv/bin/python";
+  const pdf = execFileSync(
+    python,
+    [
+      "-B",
+      "-c",
+      "from test_openai_orders import document; import sys; sys.stdout.buffer.write(document(1))",
+    ],
+    { cwd: ".." },
+  );
+  await page.locator("input[type=file]").setInputFiles({
+    name: "puncte-test.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.concat([pdf, Buffer.from("\n% synthetic-" + label + "\n")]),
+  });
+}
+
+async function read(page: Page, label: string, family = "DKV1") {
+  await upload(page, label);
+  if (family === "DKV1") {
+    await button(page, "Verifică accesul").click();
+    await page.getByLabel("Model OpenAI").selectOption("gpt-6.2-sol");
+  }
+  await page.getByRole("checkbox", { name: /Am dreptul/ }).check();
+  await page.getByRole("button", { name: /Trimite la OpenAI/ }).click();
+  await expect(page.locator(".reviewProgress")).toContainText("0 din 1");
+}
+
+async function confirm(page: Page) {
+  const submit = button(page, "Confirmă importul · 1 order");
+  await expect(submit).toBeDisabled();
+  await page.getByRole("checkbox", { name: /Am consultat/ }).check();
+  const reply = page.waitForResponse((r) => r.url().endsWith("/confirm"));
+  await submit.click();
+  await expect(receipt(page)).toBeVisible();
+  return (await reply).json();
+}
+
+test("Puncte DKV · prima confirmare, alternativă, redeschidere și schimbare explicită", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90000);
+  const errors: string[] = [];
+  let recognitions = 0,
+    confirmations = 0,
+    changes = 0;
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("request", (r) => {
+    if (r.url().endsWith("/recognize")) recognitions++;
+    if (r.url().endsWith("/confirm")) confirmations++;
+    if (r.method() === "PUT" && r.url().endsWith("/dkv-points")) changes++;
+  });
+  await page.goto(home);
+  const response = page.waitForResponse((r) => r.url().endsWith("/dkv-points"));
+  await read(page, "a");
+  const initial = await response;
+  expect(initial.headers()["cache-control"]).toBe("no-store");
+  expect((await request.get(initial.url())).status()).toBe(403);
+  const fake = { "X-Toyota-Session": "playwright-session" };
+  const cmd = {
+    order_index: 0,
+    reference_version: 0,
+    revision: (await initial.json()).revision,
+  };
+  expect(
+    (await request.put(initial.url(), { headers: fake, data: cmd })).status(),
+  ).toBe(409);
+  expect(
+    (
+      await request.put(initial.url(), {
+        headers: fake,
+        data: { ...cmd, sites: ["Alt punct"] },
+      })
+    ).status(),
+  ).toBe(422);
+  await expect(panel(page)).toContainText("Fără referință");
+  await panel(page).locator("summary").click();
+  await expect(panel(page)).toContainText("Colectare 1");
+  await expect(panel(page)).toContainText("Colectare 2");
+  await expect(panel(page)).toContainText("Livrare");
+  await expect(panel(page)).not.toContainText("Parcare A");
+  await button(page, "Acceptă orderul").click();
+  await expect(page.locator(".orderRow")).toContainText(
+    "Prima referință la confirmare",
+  );
+  const first = await confirm(page);
+  await expect(receipt(page)).toContainText("Referință locală");
+  expect(first.operations[0].stages[0].time).toBe("23:30");
+  await button(page, "Închide importul").click();
+
+  await read(page, "b");
+  await expect(panel(page)).toContainText("Traseu conform");
+  await panel(page).locator("summary").click();
+  await button(page, "Verifică Colectare 2 · punctul 3").click();
+  const place = page.getByLabel("Punct 3", { exact: true });
+  await expect(place).toBeFocused();
+  await place.fill("Depozit alternativ test");
+  await expect(panel(page)).toContainText("Salvează ciorna");
+  await button(page, "Salvează ciorna").click();
+  await expect(panel(page)).toContainText("Punct diferit");
+  await expect(panel(page)).toContainText("Depozit Sud");
+  await expect(panel(page)).toContainText("Depozit alternativ test");
+  await expect(panel(page)).not.toContainText("23:30");
+  await panel(page).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath("puncte-desktop.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await panel(page).scrollIntoViewIfNeeded();
+  expect(
+    await panel(page).evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  await page.screenshot({ path: test.info().outputPath("puncte-mobil.png") });
+  await button(page, "Acceptă orderul").click();
+  const warning = page
+    .locator(".summary .notice")
+    .filter({ hasText: /DKV1.*colectarea 2/ });
+  await expect(warning).toBeVisible();
+  await warning.click();
+  await expect(panel(page)).toBeInViewport();
+  await button(page, "Rezumat").click();
+  const second = await confirm(page);
+  expect(second.draft.orders[0].stops[2].site).toBe("Depozit alternativ test");
+  expect(second.extraction.orders[0].stops[2].site.raw).toBe("Depozit Sud");
+  expect(second.operations[0].stages).toEqual(first.operations[0].stages);
+  const replace = button(page, "Schimbă referința DKV1");
+  await replace.click();
+  await button(page, "Renunță").click();
+  expect(changes).toBe(0);
+  await button(page, "Închide importul").click();
+  await upload(page, "b");
+  await expect(receipt(page)).toContainText("Punct diferit");
+  await expect(receipt(page)).toContainText("în această ordine · 1");
+  await replace.click();
+  const put = page.waitForResponse(
+    (r) => r.url().endsWith("/dkv-points") && r.request().method() === "PUT",
+  );
+  await button(page, "Confirmă referința DKV1").click();
+  const updated = await put;
+  expect(updated.request().postDataJSON()).toEqual({
+    order_index: 0,
+    revision: second.revision,
+    reference_version: 1,
+  });
+  await expect(receipt(page)).toContainText("a fost salvată local");
+  expect(
+    (
+      await request.put(updated.url(), {
+        headers: fake,
+        data: updated.request().postDataJSON(),
+      })
+    ).status(),
+  ).toBe(409);
+  await button(page, "Închide importul").click();
+
+  await read(page, "c");
+  await expect(panel(page)).toContainText("Punct diferit");
+  await expect(panel(page).locator(".dkvCompare > div").last()).toContainText(
+    "Depozit alternativ test",
+  );
+  await expect(page.locator(".reviewProgress")).toContainText("0 din 1");
+  await button(page, "Acceptă orderul").click();
+  await expect(warning).toBeVisible();
+  const consent = page.getByRole("checkbox", { name: /Am consultat/ });
+  await consent.check();
+  // Altă fereastră alege între timp primul order deja confirmat.
+  const back = await request.put(initial.url(), {
+    headers: fake,
+    data: { order_index: 0, revision: first.revision, reference_version: 2 },
+  });
+  expect(back.status()).toBe(200);
+  await button(page, "Confirmă importul · 1 order").click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Referința DKV s-a schimbat",
+  );
+  await expect(warning).toHaveCount(0);
+  await expect(consent).not.toBeChecked();
+  expect(confirmations).toBe(2);
+  await confirm(page);
+  await expect(receipt(page)).toContainText("în această ordine · 2");
+  expect(changes).toBe(1);
+  expect(recognitions).toBe(3);
+  expect(errors).toEqual([]);
+});
+
+test("Puncte DKV · lipsă, neclaritate, linie din altă familie și reîncercare locală", async ({
+  page,
+}) => {
+  test.setTimeout(45000);
+  await page.goto(home);
+  await page.route(
+    "**/dkv-points",
+    (route) =>
+      route.fulfill({
+        status: 503,
+        json: { code: "STORAGE_UNAVAILABLE", message: "Test", issues: [] },
+      }),
+    { times: 1 },
+  );
+  await read(page, "d", "DKV5");
+  await button(page, "Reîncearcă verificarea punctelor").click();
+  await expect(panel(page)).toContainText("Puncte fixe · DKV5");
+  await panel(page).locator("summary").click();
+  await expect(panel(page)).not.toContainText("Colectare 2");
+  await button(page, "Verifică Colectare 1 · punctul 1").click();
+  await page.getByLabel("Punct 1", { exact: true }).fill("Punct ? test");
+  await button(page, "Salvează ciorna").click();
+  await expect(panel(page)).toContainText("Punct neclar");
+  await expect(panel(page)).toContainText("nu poate deveni referință");
+  await page.getByText("Corectează datele", { exact: true }).click();
+  await page
+    .getByLabel("Tip punct", { exact: true })
+    .first()
+    .selectOption("parking");
+  await button(page, "Salvează ciorna").click();
+  await expect(panel(page)).toContainText("Punct lipsă");
+  await page.getByText("Corectează datele", { exact: true }).click();
+  await page.getByLabel("Linie", { exact: true }).fill("CAP009");
+  await button(page, "Salvează ciorna").click();
+  await expect(
+    page.getByRole("region", { name: "Catalog local" }),
+  ).toContainText("CAP009");
+  await expect(panel(page)).toHaveCount(0);
+});
+
+test("Puncte DKV · două variante în primul import se păstrează până la alegerea explicită", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.goto(home);
+  await read(page, "e", "DKV5");
+  await expect(panel(page)).toContainText("Fără referință");
+  await page.locator(".pageTools > summary").click();
+  page.once("dialog", (d) => d.accept());
+  await button(page, "Separă").click();
+  await button(page, "Salvează ciorna").click();
+  await expect(page.locator(".orderKicker")).toContainText("Orderul 2");
+  await page.getByText("Corectează datele", { exact: true }).click();
+  await page.getByLabel("Punct 1", { exact: true }).fill("Colectare fictivă B");
+  await button(page, "Salvează ciorna").click();
+  await button(page, "Acceptă orderul").click();
+  await expect(page.locator(".orderKicker")).toContainText("Orderul 1");
+  await expect(panel(page)).toContainText("Variante de verificat");
+  await button(page, "Acceptă orderul").click();
+  await expect(
+    page.locator(".notice").filter({ hasText: /mai multe variante/ }),
+  ).toHaveCount(2);
+  await page.getByRole("checkbox", { name: /Am consultat/ }).check();
+  await button(page, "Confirmă importul · 2 ordere").click();
+  const choices = button(page, "Stabilește referința DKV5");
+  await expect(choices).toHaveCount(2);
+  await choices.last().click();
+  await expect(receipt(page)).toContainText("Folosești punctele orderului 2");
+  await button(page, "Confirmă referința DKV5").click();
+  await expect(receipt(page)).toContainText("a fost salvată local");
+  await expect(choices).toHaveCount(0);
+  await expect(receipt(page).locator("details").first()).toContainText(
+    "Punct diferit",
+  );
+  await expect(receipt(page).locator("details").last()).toContainText(
+    "Referință locală",
+  );
+  await button(page, "Închide importul").click();
+  await read(page, "f", "DKV5");
+  await expect(panel(page)).toContainText("Punct diferit");
+  await expect(panel(page).locator(".dkvCompare > div").last()).toContainText(
+    "Colectare fictivă B",
+  );
+  await expect(panel(page)).toContainText("în această ordine · 1");
+});

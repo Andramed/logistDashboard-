@@ -30,5 +30,11 @@ export default defineConfig({
         " -B ui_test_server.py --private",
       port: 8767,
     },
+    // Referințele, observațiile și accesul simulat rămân izolate de celelalte probe.
+    {
+      cwd: "..",
+      command: python + " -B ui_test_server.py --dkv-points",
+      port: 8768,
+    },
   ],
 });

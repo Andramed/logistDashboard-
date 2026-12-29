@@ -13,7 +13,7 @@ import uvicorn
 from local_server import HOSTS, ORIGINS, create_app
 
 
-def private_test(directory):
+def private_test(directory, port=8767):
     """Bundle-ul de producție pe alt port. Înlocuim transportul înainte de pornire."""
     from openai_orders import API, MODEL, Credentials
     from test_dkv import loading_example
@@ -80,8 +80,8 @@ def private_test(directory):
                 response = completion(order)
         return BytesIO(json.dumps(response).encode())
 
-    HOSTS.add('127.0.0.1:8767')
-    ORIGINS.add('http://127.0.0.1:8767')
+    HOSTS.add(f'127.0.0.1:{port}')
+    ORIGINS.add(f'http://127.0.0.1:{port}')
     for ext in ('.js', '.mjs'):
         mimetypes.add_type('text/javascript', ext)
     mimetypes.add_type('text/css', '.css')
@@ -89,13 +89,15 @@ def private_test(directory):
         transport.return_value.open.side_effect = respond
         app = create_app(directory, config=Credentials('browser-fixture'),
                          session_token='playwright-session', web_dist=Path(__file__).parent / 'web' / 'dist')
-        uvicorn.run(app, host='127.0.0.1', port=8767, access_log=False, proxy_headers=False)
+        uvicorn.run(app, host='127.0.0.1', port=port, access_log=False, proxy_headers=False)
 
 
 if __name__ == "__main__":
     with TemporaryDirectory() as temp:
         if sys.argv[1:] == ['--private']:
             private_test(Path(temp))
+        elif sys.argv[1:] == ['--dkv-points']:
+            private_test(Path(temp), 8768)
         else:
             uvicorn.run(create_app(Path(temp)), host="127.0.0.1", port=8766,
                         access_log=False, proxy_headers=False)
