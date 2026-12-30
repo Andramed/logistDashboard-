@@ -7,6 +7,7 @@ from domain import Extraction, Order, Job, Settings, Start, Update, Confirm, Pro
 from pilot import make_review, new_job, HERE
 from vehicle_catalog import VehicleCatalog
 from dkv_points import DkvReview, SetDkvReference
+from compact_review import CompactReview, AcceptGroup
 
 def save(name,value):
     p=HERE/name
@@ -67,7 +68,7 @@ def toyota_demo():
 
 def spec():
     defs={}
-    for c in (Job,Settings,Start,Update,Confirm,Problem,Snapshot,Plan,OpenAIAccess,VehicleCatalog,DkvReview,SetDkvReference):
+    for c in (Job,Settings,Start,Update,Confirm,Problem,Snapshot,Plan,OpenAIAccess,VehicleCatalog,DkvReview,SetDkvReference,CompactReview,AcceptGroup):
         schema=c.model_json_schema(ref_template='#/components/schemas/{model}')
         defs.update(schema.pop('$defs',{}));defs[c.__name__]=schema
     paths={}
@@ -111,6 +112,9 @@ def spec():
     op('get','/imports/{id}/source','getPdf',{200:('Original','pdf')})
     op('get','/imports/{id}/preview/{page}','previewPage',{200:('Imagine pregătită local','jpeg')})
     op('post','/imports/{id}/recognize','startRecognition',{202:('Prelucrare','Job')},'Start')
+    op('get','/imports/{id}/compact-review','compactReview',
+       {200:('Verificarea orderelor înainte de acceptarea în grup','CompactReview')})
+    op('put','/imports/{id}/compact-review','acceptGroup',ok,'AcceptGroup')
     op('put','/imports/{id}/draft','saveDraft',ok,'Update')
     op('post','/imports/{id}/confirm','confirmImport',ok,'Confirm')
     return {'openapi':'3.1.0','info':{'title':'Toyota OCR','version':'0.8.0','description':'Demo și OCR Windows rămân locale. Lansarea privată cere X-Toyota-Session. Numai mode=private cu approve_external=true și pagini explicite poate apela OpenAI.'},

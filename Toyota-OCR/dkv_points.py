@@ -1,6 +1,7 @@
 """Puncte fixe DKV. Comparăm traseul verificat fără să modificăm documentul."""
 import json
 import re
+import sqlite3
 from typing import Literal
 import unicodedata
 
@@ -57,8 +58,12 @@ def _name(site):
     return " ".join(unicodedata.normalize("NFC", site or "").casefold().split())
 
 
+def _sequence(entries):
+    return json.dumps([(role, _name(site)) for role, site in entries], ensure_ascii=False)
+
+
 def _signature(points):
-    return json.dumps([(p.role, _name(p.site)) for p in points], ensure_ascii=False)
+    return _sequence((p.role, p.site) for p in points)
 
 
 def _projection(job, index):
@@ -155,7 +160,23 @@ def _operational(db, job):
 
 def _known_sequences(db, fam):
     return {row[0] for row in db.execute(
-        "SELECT DISTINCT sequence FROM dkv_point_observations WHERE family=? AND eligible=1 LIMIT 2", (fam,))}
+        "SELECT DISTINCT sequence FROM dkv_verified_observations WHERE family=? AND eligible=1 LIMIT 2", (fam,))}
+
+
+def _witness(db, job, index, fam, points):
+    return db.execute("""SELECT 1 FROM dkv_verified_observations o JOIN confirmed_orders c ON c.id=o.order_id
+                         WHERE c.import_id=? AND c.order_index=? AND o.family=? AND o.sequence=? AND o.eligible=1""",
+                      (job.id, index, fam, _signature(points))).fetchone() is not None
+
+
+def _reference(db, fam):
+    row = db.execute("""SELECT r.sites, r.version, h.family IS NOT NULL
+                        FROM dkv_point_references r LEFT JOIN dkv_suspended_references h
+                        ON h.family=r.family AND h.version=r.version WHERE r.family=?""", (fam,)).fetchone()
+    if not row:
+        return [], 0, False
+    sites, version, suspended = row
+    return ([] if suspended else json.loads(sites)), version, suspended
 
 
 def review(db, job):
@@ -167,8 +188,7 @@ def review(db, job):
         fam = family(order.route)
         if not fam or (job.status == "confirmed" and order.decision != "include"):
             continue
-        row = db.execute("SELECT sites, version FROM dkv_point_references WHERE family=?", (fam,)).fetchone()
-        reference, version = (json.loads(row[0]), row[1]) if row else ([], 0)
+        reference, version, suspended = _reference(db, fam)
         task, points = _projection(job, i)
         if task == "dostavka":
             reference = reference[-1:]
@@ -180,11 +200,21 @@ def review(db, job):
                     status, message = "uncertain", ""
                 message = ("Verifică statutul din antet. Etapa activă nu este clară. " + message).strip()
         eligible = task == "zagruzka" and status in ("match", "different", "reversed", "unconfigured")
+        if eligible and job.status == "confirmed" and not _witness(db, job, i, fam, points):
+            eligible = False
+            status, message = "uncertain", "Confirmarea acestui order nu a putut fi verificată."
+        if suspended:
+            # Păstrăm erorile documentului, inclusiv lipsa livrării. Nu afișăm
+            # nici comparația cu vechile locuri, nici promisiunea învățării automate.
+            if status == "unconfigured":
+                status, message = "conflict", ""
+            message = (message + " Referința veche este suspendată. Într-un order ZAGRUZKA complet și confirmat,"
+                       f" alege „Stabilește referința {fam}”.").strip()
         observed = 0
         if task and points and status != "uncertain":
-            observed, = db.execute("SELECT count(*) FROM dkv_point_observations WHERE family=? AND sequence=?",
+            observed, = db.execute("SELECT count(*) FROM dkv_verified_observations WHERE family=? AND sequence=?",
                                    (fam, _signature(points))).fetchone()
-        if not reference and eligible:
+        if status == "unconfigured" and eligible:
             if fam not in pending:
                 pending[fam] = _known_sequences(db, fam)
             if order.decision == "include":
@@ -220,7 +250,8 @@ def refresh_issues(db, job):
                   and not (i.code == "REQUIRED" and i.path in inactive)] + warnings
 
 
-def _record(db, job, candidates):
+def _observations(db, job):
+    """Aceleași reguli pentru confirmări noi și revalidarea dovezilor din istoric."""
     if not _operational(db, job) or job.status != "confirmed":
         return
     for record, index, data in db.execute(
@@ -229,7 +260,13 @@ def _record(db, job, candidates):
             continue
         order = job.draft.orders[index]
         fam = family(order.route)
-        if not fam or order.decision != "include" or OrderDraft.model_validate_json(data) != order:
+        if not fam or order.decision != "include":
+            continue
+        try:
+            if OrderDraft.model_validate_json(data) != order:
+                continue
+        except ValidationError:
+            # Un order vechi ilizibil nu invalidează celelalte ordere din același import.
             continue
         task, points = _projection(job, index)
         if not task or not points or any(p.uncertain for p in points):
@@ -237,6 +274,11 @@ def _record(db, job, candidates):
         if task == "dostavka" and len(points) != 1:
             continue
         eligible = task == "zagruzka" and tuple(p.role for p in points) == ROLES[fam]
+        yield record, fam, points, eligible
+
+
+def _record(db, job, candidates):
+    for record, fam, points, eligible in _observations(db, job):
         db.execute("""INSERT INTO dkv_point_observations(order_id, family, sequence, eligible)
                       VALUES(?,?,?,?) ON CONFLICT(order_id) DO NOTHING""",
                    (record, fam, _signature(points), eligible))
@@ -259,19 +301,7 @@ def learn(db, job):
     _initialize(db, candidates)
 
 
-def migrate(db):
-    """Migrare aditivă, în tranzacția locală. Nu se deschid PDF-urile."""
-    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='dkv_point_references'").fetchone():
-        return
-    db.execute("""CREATE TABLE dkv_point_references(
-        family TEXT PRIMARY KEY CHECK (family IN ('DKV1','DKV5')),
-        sites TEXT NOT NULL, version INTEGER NOT NULL)""")
-    db.execute("""CREATE TABLE dkv_point_observations(
-        order_id TEXT PRIMARY KEY REFERENCES confirmed_orders(id),
-        family TEXT NOT NULL CHECK (family IN ('DKV1','DKV5')),
-        sequence TEXT NOT NULL, eligible INTEGER NOT NULL CHECK(eligible IN (0,1)))""")
-    db.execute("CREATE INDEX dkv_sequence ON dkv_point_observations(family, sequence)")
-    candidates = {}
+def _history(db):
     for ident, raw, receipt in db.execute(
             "SELECT id, job, confirmation FROM imports WHERE confirmation IS NOT NULL AND digest LIKE 'openai:%'"):
         try:
@@ -281,18 +311,97 @@ def migrate(db):
                     and sorted(cmd.checked_orders) == list(range(len(job.draft.orders)))
                     and not any(i.level == "block" for i in job.issues)
                     and (not job.issues or cmd.accept_warnings)):
-                _record(db, job, candidates)
+                yield job
         except ValidationError:
             continue
-    _initialize(db, candidates)
+
+
+def _supported(db, fam, raw):
+    try:
+        sites = json.loads(raw)
+    except (ValueError, TypeError):
+        return False
+    if (not isinstance(sites, list) or len(sites) != len(ROLES[fam]) or
+            any(not isinstance(s, str) or not _name(s) or MASK.search(s) for s in sites)):
+        return False
+    sequence = _sequence(zip(ROLES[fam], sites))
+    return db.execute("""SELECT 1 FROM dkv_verified_observations
+                         WHERE family=? AND sequence=? AND eligible=1 LIMIT 1""", (fam, sequence)).fetchone() is not None
+
+
+def _revalidate(db):
+    # În e1cce6f o secvență aparent completă era eligibilă indiferent de
+    # statut. Păstrăm toate rândurile de atunci. Memorăm separat numai
+    # diferențele, inclusiv proiecția unei livrări și lipsa unei dovezi.
+    previous = {record: (fam, sequence, eligible) for record, fam, sequence, eligible in db.execute(
+        "SELECT order_id, family, sequence, eligible FROM dkv_point_observations")}
+    for job in _history(db):
+        for record, fam, points, eligible in _observations(db, job):
+            current = (fam, _signature(points), eligible)
+            if previous.pop(record, None) != current:
+                db.execute("INSERT INTO dkv_observation_review(order_id, family, sequence, eligible) VALUES(?,?,?,?)",
+                           (record, *current))
+    db.executemany("INSERT INTO dkv_observation_review(order_id, eligible) VALUES(?,0)",
+                   ((record,) for record in previous))
+    for fam, sites, version in db.execute("SELECT family, sites, version FROM dkv_point_references"):
+        if not _supported(db, fam, sites):
+            # Copia rămâne și după alegerea explicită a următoarei versiuni.
+            db.execute("INSERT INTO dkv_suspended_references(family, sites, version) VALUES(?,?,?)",
+                       (fam, sites, version))
+
+
+def migrate(db):
+    """Respectăm tranzacția Store și păstrăm migrarea atomică și la apel direct."""
+    if db.in_transaction:
+        _migrate(db)
+    else:
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            _migrate(db)
+
+
+def _migrate(db):
+    tables = {name for name, in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    existing = "dkv_point_references" in tables
+    if existing and "dkv_suspended_references" in tables:
+        return
+    if not existing:
+        db.execute("""CREATE TABLE dkv_point_references(
+            family TEXT PRIMARY KEY CHECK (family IN ('DKV1','DKV5')),
+            sites TEXT NOT NULL, version INTEGER NOT NULL)""")
+        db.execute("""CREATE TABLE dkv_point_observations(
+            order_id TEXT PRIMARY KEY REFERENCES confirmed_orders(id),
+            family TEXT NOT NULL CHECK (family IN ('DKV1','DKV5')),
+            sequence TEXT NOT NULL, eligible INTEGER NOT NULL CHECK(eligible IN (0,1)))""")
+        db.execute("CREATE INDEX dkv_sequence ON dkv_point_observations(family, sequence)")
+    db.execute("""CREATE TABLE IF NOT EXISTS dkv_observation_review(
+        order_id TEXT PRIMARY KEY, family TEXT, sequence TEXT,
+        eligible INTEGER NOT NULL CHECK(eligible IN (0,1)))""")
+    db.execute("""CREATE INDEX IF NOT EXISTS dkv_review_sequence
+                  ON dkv_observation_review(family, sequence) WHERE sequence IS NOT NULL""")
+    db.execute("""CREATE VIEW IF NOT EXISTS dkv_verified_observations AS
+        SELECT o.order_id, o.family, o.sequence, o.eligible FROM dkv_point_observations o
+        WHERE NOT EXISTS (SELECT 1 FROM dkv_observation_review r WHERE r.order_id=o.order_id)
+        UNION ALL
+        SELECT order_id, family, sequence, eligible FROM dkv_observation_review WHERE sequence IS NOT NULL""")
+    db.execute("""CREATE TABLE IF NOT EXISTS dkv_suspended_references(
+        family TEXT NOT NULL, sites TEXT NOT NULL, version INTEGER NOT NULL,
+        PRIMARY KEY(family,version))""")
+    if existing:
+        _revalidate(db)
+        if db.execute("PRAGMA integrity_check(1)").fetchone()[0] != "ok":
+            raise sqlite3.IntegrityError("Verificarea integrității bazei locale a eșuat.")
+    else:
+        candidates = {}
+        for job in _history(db):
+            _record(db, job, candidates)
+        _initialize(db, candidates)
 
 
 def replace(db, job, item):
     """Denumirile provin exclusiv din orderul deja confirmat, niciodată din corpul cererii."""
-    exists = db.execute("""SELECT 1 FROM dkv_point_observations o JOIN confirmed_orders c ON c.id=o.order_id
-                           WHERE c.import_id=? AND c.order_index=? AND o.family=? AND o.sequence=? AND o.eligible=1""",
-                        (job.id, item.order_index, item.family, _signature(item.points))).fetchone()
-    if not exists or not item.eligible or job.status != "confirmed":
+    if (not item.eligible or job.status != "confirmed" or
+            not _witness(db, job, item.order_index, item.family, item.points)):
         return False
     if item.status != "match":
         db.execute("""INSERT INTO dkv_point_references(family, sites, version) VALUES(?,?,1)

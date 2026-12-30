@@ -71,9 +71,10 @@ export function reviewIssues(job: Job, items?: DkvComparison[]): Issue[] {
   return issues;
 }
 
-export function useDkvPoints(job: Job) {
+export function useDkvPoints(job: Job, active = true) {
   const { id, revision } = job;
   const enabled =
+    active &&
     job.mode === "private" &&
     job.operations.some((o) => isDkvLine(o.line_number));
   const key = id + "/" + revision;

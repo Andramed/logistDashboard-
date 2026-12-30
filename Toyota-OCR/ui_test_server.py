@@ -84,6 +84,9 @@ def private_test(directory, port=8767):
                         if reading.page:
                             reading.page = 2
                     order.orders.append(other)
+                if port == 8769:
+                    from test_compact_review import compact_example
+                    order = compact_example(len(images))
                 response = completion(order)
         return BytesIO(json.dumps(response).encode())
 
@@ -105,6 +108,8 @@ if __name__ == "__main__":
             private_test(Path(temp))
         elif sys.argv[1:] == ['--dkv-points']:
             private_test(Path(temp), 8768)
+        elif sys.argv[1:] == ['--compact']:
+            private_test(Path(temp), 8769)
         else:
             uvicorn.run(create_app(Path(temp)), host="127.0.0.1", port=8766,
                         access_log=False, proxy_headers=False)

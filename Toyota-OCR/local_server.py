@@ -17,6 +17,7 @@ from budget import Ledger
 from budget_panel import panel
 from domain import Confirm, Start, Update
 from dkv_points import SetDkvReference
+from compact_review import AcceptGroup
 from openai_orders import MAX_PAGES, MODEL, OpenAIOrders, ServiceError, recognition_plan
 from local_store import ImportErrorResponse, Store
 from pilot import SETTINGS, sample_result
@@ -190,6 +191,14 @@ def create_app(directory, *, config=None, session_token=None, web_dist=None):
         job = store.apply(job_id, decode(Start, data))
         background.add_task(store.finish, job_id, job.revision)
         return job
+
+    @app.get(BASE + "/imports/{job_id}/compact-review")
+    def compact(job_id: str):
+        return store.compact(job_id)
+
+    @app.put(BASE + "/imports/{job_id}/compact-review")
+    def accept_group(job_id: str, data: bytes = Depends(body)):
+        return store.apply(job_id, decode(AcceptGroup, data))
 
     @app.put(BASE + "/imports/{job_id}/draft")
     def save(job_id: str, data: bytes = Depends(body)):

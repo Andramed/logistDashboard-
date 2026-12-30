@@ -47,6 +47,8 @@ type Props = {
   edit: (i?: number, path?: string) => void;
   saved: (j: Job) => void;
   conflict: (j: Job) => void;
+  backToList?: () => void;
+  morePages?: () => void;
 };
 
 export function Summary({
@@ -59,6 +61,8 @@ export function Summary({
   edit,
   saved,
   conflict,
+  backToList,
+  morePages,
 }: Props) {
   const [accepted, accept] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -79,7 +83,8 @@ export function Summary({
   const included = decided.filter((d) => d.decision === "include").length;
   const excluded = decided.filter((d) => d.decision === "exclude").length;
   const pending = orders.length - included - excluded;
-  const analyzed = analyzedPages(job).size;
+  const processed = analyzedPages(job);
+  const analyzed = processed.size;
   // Server issues refer only to the last saved order indices.
   const issues = dirty ? [] : reviewIssues(job, points);
   const blocks = issues.filter((x) => x.level === "block");
@@ -102,6 +107,7 @@ export function Summary({
     !dirty &&
     job.mode !== "openai_test" &&
     job.status === "review" &&
+    (!quick || analyzed === job.page_count) &&
     included > 0 &&
     (!checkPoints || !!points) &&
     !pending &&
@@ -119,8 +125,14 @@ export function Summary({
         throw Error("Verifică disponibilitatea serverului local.");
       if (checkPoints && points) {
         const latest = await api.dkvPoints(job.id);
+        if (latest.revision !== job.revision) {
+          const remote = await api.job(job.id);
+          if (remote.status === "confirmed") saved(remote);
+          else conflict(remote);
+          return;
+        }
         if (
-          latest.revision === job.revision &&
+          latest.items.length !== points.length ||
           latest.items.some(
             (item, i) =>
               orders[item.order_index]?.decision === "include" &&
@@ -210,8 +222,9 @@ export function Summary({
   return (
     <main className="summary">
       <div className="summaryHead">
-        <button disabled={busy} onClick={() => edit()}>
-          <ArrowLeft /> Înapoi la verificare
+        <button disabled={busy} onClick={backToList ?? (() => edit())}>
+          <ArrowLeft />{" "}
+          {backToList ? "Înapoi la listă" : "Înapoi la verificare"}
         </button>
         <label>{modeName(job.mode)}</label>
       </div>
@@ -222,11 +235,17 @@ export function Summary({
         {orders.length}
       </p>
       {job.mode === "private" && analyzed < job.page_count && (
-        <p className="pendingPages">
-          OpenAI a analizat {analyzed} din {job.page_count} pagini. Verifică
-          restul în original sau revino la import și analizează alte pagini.
-          După confirmare nu mai poți adăuga pagini la acest import.
-        </p>
+        <div className="pendingPages">
+          OpenAI a analizat {analyzed} din {job.page_count} pagini. Confirmarea
+          este blocată până la procesarea tuturor paginilor.
+          {unassigned_pages.some((p) => !processed.has(p)) && morePages ? (
+            <button disabled={busy || dirty} onClick={morePages}>
+              Analizează alte pagini
+            </button>
+          ) : (
+            " Verifică în detalii asocierea manuală a paginilor neanalizate."
+          )}
+        </div>
       )}
       <div className="totals">
         {Object.entries({

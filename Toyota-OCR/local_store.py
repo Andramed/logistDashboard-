@@ -14,6 +14,7 @@ from pilot import SAMPLE_SHA, make_review, new_job, require_sample, sample_resul
 from toyota_rules import operations, sync_trailer
 import vehicle_catalog
 import dkv_points
+import compact_review
 
 
 class ImportErrorResponse(Exception):
@@ -117,6 +118,40 @@ class Store:
     def get(self, job_id):
         with self.connection() as db:
             return self.current_review(db, self.row(db, job_id)[0])
+
+    def compact(self, job_id):
+        with self.connection() as db:
+            db.execute("BEGIN")
+            job, _ = self.row(db, job_id)
+            if job.mode != "private":
+                raise ImportErrorResponse(403, "PRIVATE_ONLY", "Lista compactă este disponibilă în modul privat.")
+            if job.status != "review" or not job.draft or not job.extraction:
+                raise ImportErrorResponse(409, "WRONG_STATE", "Deschide un import în verificare.")
+            return compact_review.review(db, job)
+
+    @staticmethod
+    def accept_group(db, job, command):
+        if job.mode != "private":
+            raise ImportErrorResponse(403, "PRIVATE_ONLY", "Selectarea în grup este disponibilă în modul privat.")
+        ids = [item.order_index for item in command.reviewed]
+        if (not ids or len(ids) != len(set(ids)) or
+                any(i < 0 or i >= len(job.draft.orders) for i in ids)):
+            raise ImportErrorResponse(422, "INVALID_GROUP", "Selectează ordere distincte din lista curentă.")
+        # În aceeași tranzacție cu salvarea, inclusiv când alt import a modificat
+        # catalogul sau referințele fără să schimbe revizia acestei ciorne.
+        rows = compact_review.review(db, job).items
+        for selected in command.reviewed:
+            row = rows[selected.order_index]
+            version = row.points.reference_version if row.points else None
+            if selected.reference_version != version:
+                raise ImportErrorResponse(409, "STALE_REFERENCE", "Referința s-a schimbat. Verifică din nou lista.")
+            if not row.eligible:
+                raise ImportErrorResponse(422, "NOT_ELIGIBLE",
+                                          f"Verifică individual orderul {row.order_index + 1}.", row.issues)
+        for i in ids:
+            job.draft.orders[i].decision = "include"
+        job.issues = issues_for(job.extraction, job.draft, job.page_count)
+        dkv_points.refresh_issues(db, job)
 
     def dkv_review(self, job_id, command=None):
         with self.connection(write=command is not None) as db:
@@ -274,6 +309,8 @@ class Store:
                 job.status = "processing"
             elif job.status != "review" or isinstance(command, Start):
                 raise ImportErrorResponse(409, "WRONG_STATE", "Acțiune indisponibilă în această stare.")
+            elif isinstance(command, compact_review.AcceptGroup):
+                self.accept_group(db, job, command)
             elif isinstance(command, Update):
                 origins = command.draft.source_orders
                 if origins is not None and (len(origins) != len(command.draft.orders)
@@ -286,6 +323,8 @@ class Store:
                 job.issues = issues_for(job.extraction, job.draft, job.page_count)
                 dkv_points.refresh_issues(db, job)
             elif isinstance(command, Confirm):
+                if job.mode == "private" and compact_review.unprocessed(job):
+                    raise ImportErrorResponse(422, "UNPROCESSED_PAGES", "Mai sunt pagini de analizat înainte de confirmare.")
                 job.issues = issues_for(job.extraction, job.draft, job.page_count)
                 dkv_points.refresh_issues(db, job)
                 if any(issue.level == "block" for issue in job.issues):

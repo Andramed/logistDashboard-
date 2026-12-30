@@ -36,5 +36,10 @@ export default defineConfig({
       command: python + " -B ui_test_server.py --dkv-points",
       port: 8768,
     },
+    {
+      cwd: "..",
+      command: python + " -B ui_test_server.py --compact",
+      port: 8769,
+    },
   ],
 });

@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from dkv_points import SetDkvReference
-from domain import Confirm, Issue, Reading, Update
+from domain import Confirm, Issue, OpenAIBatch, Reading, Update
 from export import header_test, r
 from local_store import ImportErrorResponse, Store
 from pilot import SAMPLE_SHA, make_review, new_job
@@ -57,6 +57,8 @@ class PointTests(unittest.TestCase):
         self.n += 1
         name = f"order-test-{self.n}"
         job = make_review(new_job(mode, name, 1), source or loading_example())
+        if mode == "private":
+            job.openai_batches = [OpenAIBatch(pages=[1], model="test", prompt_version="test")]
         payload = name.encode()
         digest = digest or "openai:" + sha256(payload).hexdigest()
         with self.store.connection(write=True) as db:

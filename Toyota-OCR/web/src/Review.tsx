@@ -1,6 +1,7 @@
 import { count, Summary } from "./Summary";
 import { useEffect, useRef, useState } from "react";
 import { OrderOverview, ReviewActions } from "./QuickReview";
+import { CompactReview } from "./CompactReview";
 import { Catalog } from "./VehicleCatalog";
 import { DkvPanel, isDkvLine, reviewIssues, useDkvPoints } from "./DkvPoints";
 import {
@@ -10,8 +11,9 @@ import {
   PencilLine,
   Files,
   ClipboardList,
+  ListChecks,
 } from "lucide-react";
-import type { Job, OrderDraft } from "./api/contract";
+import type { Job, OrderDraft, ReviewedOrder } from "./api/contract";
 import {
   analyzedPages,
   api,
@@ -69,7 +71,11 @@ export default function Review({
 }) {
   const [draft, setDraft] = useState(job.draft!);
   const quick = job.mode === "private";
-  const dkv = useDkvPoints(job);
+  const [compact, setCompact] = useState(quick && draft.orders.length > 1);
+  const [returnToList, setReturnToList] = useState(false);
+  const [selected, select] = useState<ReviewedOrder[]>([]);
+  const [summary, toggle] = useState(false);
+  const dkv = useDkvPoints(job, !compact || summary);
   const startAt = Math.max(
     0,
     firstNewOrder ??
@@ -84,7 +90,6 @@ export default function Review({
   const [filter, filterBy] = useState("all"),
     [tab, show] = useState("Date");
   const [checked, verify] = useState<number[]>(initialChecks);
-  const [summary, toggle] = useState(false);
   const [conflict, compare] = useState<Job>();
   useEffect(() => {
     if (conflict)
@@ -177,6 +182,7 @@ export default function Review({
     const copy = structuredClone(draft);
     edit(copy.orders[index]);
     setDraft(copy);
+    select((list) => list.filter((v) => v.order_index !== index));
     verify(checked.filter((i) => i !== index));
     notify("");
   }
@@ -195,6 +201,7 @@ export default function Review({
       ? o.pages.filter((p) => p !== page)
       : [...o.pages, page].sort((a, b) => a - b);
     setDraft(withPages(items));
+    select((list) => list.filter((v) => v.order_index !== index));
     verify(checked.filter((i) => i !== index));
     notify("");
   }
@@ -273,6 +280,7 @@ export default function Review({
     setLastDecision(undefined);
     link(ids);
     remap(true);
+    select([]);
     verify([]);
     filterBy("all");
     pick(target);
@@ -297,6 +305,13 @@ export default function Review({
     verify(verified);
     notify("Orderul " + (index + 1) + " " + status + ".");
     filterBy("all");
+    if (returnToList) {
+      setReturnToList(false);
+      setCompact(true);
+      setLastDecision(undefined);
+      if (next !== undefined) pick(next);
+      return;
+    }
     if (next !== undefined) {
       setLastDecision(index);
       selectOrder(next);
@@ -319,6 +334,7 @@ export default function Review({
       return;
     setLastDecision(undefined);
     if (decision === "pending" && o.decision === "pending" && !dirty) {
+      select((list) => list.filter((v) => v.order_index !== index));
       finishDecision(
         decision,
         checked.filter((i) => i !== index),
@@ -363,6 +379,8 @@ export default function Review({
           JSON.stringify(origins),
         );
       if (quick) {
+        if (decision || correction)
+          select((list) => list.filter((v) => v.order_index !== index));
         const blocked = (i: number) => blocksOrder(result.issues, i);
         const valid = checked.filter(
           (i) => ((!decision && !correction) || i !== index) && !blocked(i),
@@ -386,6 +404,7 @@ export default function Review({
             verified.length === orders.length &&
             result.draft.orders.some((d) => d.decision === "include") &&
             !result.draft.unassigned_pages.length &&
+            analyzedPages(result).size === result.page_count &&
             !result.issues.some((x) => x.level === "block")
           )
             openSummary();
@@ -450,6 +469,7 @@ export default function Review({
     }
     remap(keep);
     compare(undefined);
+    select([]);
     verify([]);
     notify(
       keep
@@ -501,6 +521,8 @@ export default function Review({
   }
   function edit(i = index, path = "decision") {
     if (editing) return;
+    setReturnToList(compact);
+    setCompact(false);
     choose(i);
     show("Date");
     filterBy("all");
@@ -557,8 +579,12 @@ export default function Review({
         dirty={dirty}
         saved={saved}
         edit={edit}
+        backToList={compact ? () => toggle(false) : undefined}
+        morePages={quick ? () => back(checked, true) : undefined}
         conflict={(remote) => {
           toggle(false);
+          setCompact(false);
+          select([]);
           compare(remote);
         }}
       />
@@ -574,6 +600,64 @@ export default function Review({
     window.scrollTo(0, 0);
     toggle(true);
   };
+  if (compact && quick && orders.length) {
+    return (
+      <CompactReview
+        key={job.id + ":" + job.revision}
+        job={job}
+        checked={checked}
+        selected={selected}
+        select={select}
+        message={message}
+        back={(more) => back(checked, more)}
+        summary={openSummary}
+        details={(i) => {
+          setReturnToList(i !== undefined);
+          setCompact(false);
+          filterBy("all");
+          choose(i ?? index);
+        }}
+        accepted={(result, ids) => {
+          saved(result);
+          setDraft(result.draft!);
+          select([]);
+          const valid = [...new Set([...checked, ...ids])].filter(
+            (i) => !blocksOrder(result.issues, i),
+          );
+          verify(valid);
+          notify(
+            count(ids.length) +
+              (ids.length === 1 ? " acceptat" : " acceptate") +
+              " în ciornă.",
+          );
+          const pending = orders.findIndex((_, i) => !valid.includes(i));
+          if (pending !== -1) {
+            pick(pending);
+            go(orders[pending].pages[0] || 1);
+          } else if (
+            analyzed.size === result.page_count &&
+            !result.draft!.unassigned_pages.length &&
+            !result.issues.some((issue) => issue.level === "block")
+          ) {
+            openSummary();
+          }
+        }}
+        reload={(remote) => {
+          saved(remote);
+          setDraft(remote.draft!);
+          link(
+            remote.draft!.source_orders ??
+              remote.draft!.orders.map((_, i) => [i]),
+          );
+          verify([]);
+          pick(0);
+          go(remote.draft!.orders[0]?.pages[0] || 1);
+          if (!remote.draft!.orders.length) setCompact(false);
+          notify("Versiune reîncărcată. Verifică din nou orderele.");
+        }}
+      />
+    );
+  }
   const newBatches =
     job.mode === "private" &&
     job.openai_batches?.length !== conflict?.openai_batches?.length;
@@ -726,6 +810,19 @@ export default function Review({
                 value={checked.length}
               />
             </div>
+            {orders.length > 0 && (
+              <button
+                type="button"
+                disabled={locked || dirty || !!conflict}
+                onClick={() => {
+                  notify("");
+                  setLastDecision(undefined);
+                  setCompact(true);
+                }}
+              >
+                <ListChecks /> Listă compactă
+              </button>
+            )}
             {o && (!finished || remaining > 0) && (
               <button
                 className="summaryLink"

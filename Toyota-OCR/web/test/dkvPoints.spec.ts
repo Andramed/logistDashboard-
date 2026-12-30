@@ -59,6 +59,7 @@ async function deliveries(page: Page, label: string) {
   await page.getByRole("checkbox", { name: /Am dreptul/ }).check();
   await page.getByRole("button", { name: /Trimite la OpenAI/ }).click();
   await expect(page.locator(".reviewProgress")).toContainText("0 din 2");
+  await button(page, "Verificare individuală").click();
 }
 
 test("DOSTAVKA · două ordere cu 1, 2, 1, 2, livrare prezentă sau lipsă și ETA 00:00", async ({

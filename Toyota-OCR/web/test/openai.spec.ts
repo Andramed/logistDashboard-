@@ -231,6 +231,7 @@ test("OpenAI · verificare, previzualizare, consimțământ, corecție și înc�
   await expect(consent(page)).not.toBeChecked();
   await consent(page).check();
   await send(page).click();
+  await button(page, "Verificare individuală").click();
   await expect(page.locator(".orderKicker")).toContainText("Orderul 2");
   await expect(page.locator(".reviewProgress")).toContainText("1 din 2");
   await button(page, "Import").click();
@@ -240,6 +241,7 @@ test("OpenAI · verificare, previzualizare, consimțământ, corecție și înc�
   await expect(page.locator("article")).toHaveCount(2);
   await expect(page.locator(".aiUsage")).toContainText("gpt-5.4-2026-03-05");
   await review.click();
+  await button(page, "Verificare individuală").click();
   await expect(page.locator(".orderKicker")).toContainText("Orderul 2");
   await page.locator(".sheet").first().click();
   await correct(page);
@@ -250,7 +252,9 @@ test("OpenAI · verificare, previzualizare, consimțământ, corecție și înc�
   await expect(page.locator(".sheet")).toHaveCount(2);
   await button(page, "Rezumat").click();
   await expect(
-    page.getByText(/După confirmare nu mai poți adăuga/),
+    page.getByText(
+      /Confirmarea este blocată până la procesarea tuturor paginilor/,
+    ),
   ).toBeVisible();
   await expect(button(page, /Confirmă importul/)).toBeDisabled();
   expect(posts).toEqual(["check", "imports", "recognize", "recognize"]);
@@ -659,6 +663,7 @@ test("Verificare rapidă · două ordere, amânare, revenire și acceptare făr�
   await expect(consent(page)).not.toBeChecked();
   await consent(page).check();
   await send(page).click();
+  await button(page, "Verificare individuală").click();
   const order = page.locator(".orderKicker");
   await expect(order).toContainText("Orderul 2");
   const select = page.getByRole("combobox", { name: "Alege orderul" });
@@ -871,6 +876,7 @@ async function twoReadings(page: Page, n: number) {
   await consent(page).check();
   await send(page).click();
   await expect(page.locator(".reviewProgress")).toContainText("0 din 2");
+  await button(page, "Verificare individuală").click();
   await openReadings(page);
 }
 
@@ -932,6 +938,7 @@ test("Citiri · linie incertă, închidere, salvare și redeschidere fără alte
   );
   await page.reload();
   await button(page, "Verifică orderele").click();
+  await button(page, "Verificare individuală").click();
   await openReadings(page);
   const next = await editReading(page, "Linie");
   await expect(next).toHaveValue("DKV5 09");

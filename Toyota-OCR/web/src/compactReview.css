@@ -1,0 +1,181 @@
+.review.quick.compact {
+  max-width: 1536px;
+  font-variant-numeric: tabular-nums;
+}
+.compactToolbar,
+.compactFooter,
+.compactAlert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.compactToolbar {
+  justify-content: space-between;
+  padding: 12px 0;
+  border-top: 1px solid var(--edge);
+}
+.compactToolbar h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.compactToolbar h2 span {
+  color: var(--mint);
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 18px;
+  background: #11322f;
+}
+.compactToolbar p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.compact .compactToolbar select {
+  width: auto;
+  font-size: 13px;
+}
+.compactAlert {
+  margin: 0 0 12px;
+}
+.compactAlert button {
+  margin: 0;
+}
+.compact .compactList {
+  padding: 0;
+  min-height: 0;
+  scroll-padding-top: 48px;
+}
+.compactList > p {
+  padding: 16px;
+}
+.compactColumns {
+  display: grid;
+  min-width: 930px;
+  align-items: center;
+  grid-template-columns:
+    0.62fr 1fr 0.96fr 1.7fr 1.05fr 1.78fr minmax(112px, 1fr)
+    90px;
+  gap: 12px;
+  padding: 9px 14px;
+}
+.compactHeaders {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #192638;
+  font-size: 12px;
+  font-weight: 600;
+}
+.compactHeaders span {
+  color: #bed0e8;
+}
+.compactRow {
+  margin: 0;
+  border: none;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  background: #111b29;
+  color: #e1ebf9;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.compactRow:hover,
+.compactRow:focus-within {
+  background: #162437;
+}
+.compactRow[data-selected="true"] {
+  background: #102e30;
+  box-shadow: inset 3px 0 0 var(--mint);
+}
+.compactRow > div,
+.compactStage,
+.compactMoment > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.compactRow small {
+  color: #a9b9cb;
+  font-size: 12px;
+}
+.compactRow strong {
+  font-weight: 650;
+}
+.compactRow span {
+  color: #d6e3f6;
+}
+.compactNumber strong {
+  color: #bfcee2;
+}
+.compactIdentity strong {
+  color: var(--mint);
+  font-size: 15px;
+}
+.compactTrailers small {
+  display: inline-block;
+  margin-right: 2px;
+}
+.compact .compactWarning {
+  color: #f6cb81;
+}
+.compactRow .compactBlock {
+  color: #ffab9e;
+}
+.compactChecks strong,
+.compactDecision strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.compactChecks svg,
+.compactDecision svg {
+  width: 15px;
+  height: 15px;
+}
+.compactDecision strong {
+  color: #82edd6;
+}
+.compactDecision label {
+  background: none;
+  border: none;
+  color: #cee0f4;
+  cursor: pointer;
+  min-height: 38px;
+  padding: 0;
+}
+.compactDecision label:has(:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+.compact .compactDecision input {
+  accent-color: var(--mint);
+  margin: 0;
+  flex: none;
+  width: 19px;
+  height: 19px;
+  cursor: inherit;
+}
+.compact .compactDetails {
+  background: var(--soft);
+  border-color: #33485e;
+  color: #d7e6f9;
+  gap: 3px;
+  font-size: 12px;
+}
+.compactFooter {
+  padding: 16px 0;
+  justify-content: flex-end;
+}
+.compactFooter > div {
+  margin-right: auto;
+  font-size: 13px;
+}
+.compactFooter span {
+  margin-top: 4px;
+  font-size: 12px;
+}
+.compact .compactFooter button {
+  min-height: 42px;
+}

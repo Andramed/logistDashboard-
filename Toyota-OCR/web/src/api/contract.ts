@@ -313,3 +313,27 @@ export interface SetDkvReference {
   order_index: number;
   reference_version: number;
 }
+
+export interface CompactOrder {
+  order_index: number;
+  eligible: boolean;
+  issues: Array<Issue>;
+  handwritten: number;
+  new_vehicle: boolean;
+  points: DkvComparison | null;
+}
+
+export interface CompactReview {
+  revision: number;
+  items: Array<CompactOrder>;
+}
+
+export interface ReviewedOrder {
+  order_index: number;
+  reference_version: number | null;
+}
+
+export interface AcceptGroup {
+  revision: number;
+  reviewed: Array<ReviewedOrder>;
+}

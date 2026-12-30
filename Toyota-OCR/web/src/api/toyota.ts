@@ -1,4 +1,4 @@
-import type { Confirm, DkvReview, Draft, Job, OpenAIAccess, Plan, Problem, SetDkvReference, Settings, Snapshot, Start, Update, VehicleCatalog } from "./contract";
+import type { AcceptGroup, CompactReview, Confirm, DkvReview, Draft, Job, OpenAIAccess, Plan, Problem, SetDkvReference, Settings, Snapshot, Start, Update, VehicleCatalog } from "./contract";
 
 export const API_ROOT = "/api/v1/toyota";
 const SAMPLE_SHA = "7087ff0083f44a470e6185952f61af157c09ad61d5f0f61cc6ceb90afa6d8a32";
@@ -15,7 +15,8 @@ export function modeAllowed(s: Settings, mode: Job["mode"]) {
 }
 
 export function analyzedPages(job: Job): Set<number> {
-  return new Set(job.openai_batches?.flatMap((b) => b.error_code ? [] : b.pages));
+  return new Set(job.openai_batches?.flatMap((b) => b.error_code != null ? [] :
+    b.pages.filter(p => Number.isInteger(p) && p >= 1 && p <= job.page_count)));
 }
 
 export function modeName(mode: Job["mode"]) {
@@ -83,7 +84,7 @@ export function createToyotaApi(send: Fetcher = (url, options) => fetch(url, opt
     return response.json();
   }
 
-  function write(path: string, method: "POST" | "PUT", data: Start | Update | Confirm, signal?: AbortSignal) {
+  function write(path: string, method: "POST" | "PUT", data: Start | Update | Confirm | AcceptGroup, signal?: AbortSignal) {
     return json<Job>(path, { method, signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
   }
 
@@ -113,6 +114,10 @@ export function createToyotaApi(send: Fetcher = (url, options) => fetch(url, opt
     recognizeOpenAI: (id: string, revision: number, pages: number[], model: string, signal?: AbortSignal) =>
       write(importPath(id) + "/recognize", "POST", { revision, pages, model, approve_external: true }, signal),
     job: (id: string, signal?: AbortSignal) => json<Job>(importPath(id), { signal }),
+    compactReview: (id: string, signal?: AbortSignal) =>
+      json<CompactReview>(importPath(id) + "/compact-review", { signal }),
+    acceptGroup: (id: string, data: AcceptGroup, signal?: AbortSignal) =>
+      write(importPath(id) + "/compact-review", "PUT", data, signal),
     catalog: (id: string, index: number, signal?: AbortSignal) =>
       json<VehicleCatalog>(importPath(id) + "/catalog/" + index, { signal }),
     dkvPoints: (id: string, signal?: AbortSignal) =>

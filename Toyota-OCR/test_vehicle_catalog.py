@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from domain import CodeDraft, Confirm, Reading, Update
+from domain import CodeDraft, Confirm, OpenAIBatch, Reading, Update
 from export import header_test, r
 from local_store import ImportErrorResponse, Store
 from pilot import SAMPLE_SHA, make_review, new_job
@@ -29,6 +29,8 @@ class CatalogTests(unittest.TestCase):
         self.serial += 1
         name = f"synthetic-{self.serial}"
         job = make_review(new_job(mode, name, 1), extraction or header_test())
+        if mode == "private":
+            job.openai_batches = [OpenAIBatch(pages=[1], model="test", prompt_version="test")]
         content = name.encode()
         digest = digest or ("openai:" + sha256(content).hexdigest())
         with self.store.connection(write=True) as db:
