@@ -22,6 +22,7 @@ type Props = {
   original?: Order;
   op?: Operation;
   quick?: boolean;
+  deliveryOnly?: boolean;
   change: (edit: (o: OrderDraft) => void) => void;
   go: (page: number) => void;
 };
@@ -112,6 +113,7 @@ export function Editor({
   change,
   go,
   quick,
+  deliveryOnly,
 }: Props) {
   const [reading, focus] = useState<{ name: string; value: Reading }>();
   function field(
@@ -193,6 +195,9 @@ export function Editor({
   )?.source_stop_index;
   const inactiveStop = (i: number) =>
     !!op?.stop_times_suppressed || (first != null && first !== i);
+  const secondaryPoint = (i: number) =>
+    (op?.dkv_dispatch && o.stops[i].kind === "driver_change") ||
+    (deliveryOnly && o.stops[i].kind === "loading");
 
   function loadingFields(i: number | null | undefined) {
     const stop = i != null ? o.stops[i] : null;
@@ -279,6 +284,12 @@ export function Editor({
       op?.dkv_dispatch && op.stages.find((s) => s.action_index === i);
     const loading = stage && stage.task === "zagruzka";
     const delivery = stage && stage.task === "dostavka";
+    const isDelivery = (s: OrderDraft["stops"][number]) =>
+      s.kind === "delivery" || s.kind === "unloading";
+    const linkDelivery =
+      deliveryOnly &&
+      delivery &&
+      (a.stop_index != null || o.stops.filter(isDelivery).length > 1);
     return (
       <div key={i} className="group">
         <b>
@@ -342,7 +353,7 @@ export function Editor({
             Livrare la TMMF · verifică ora scrisă cu pixul sus în stânga.
           </small>
         ) : null}
-        {((!loading && !delivery) || invalidStop) && (
+        {((!loading && !delivery) || invalidStop || linkDelivery) && (
           <label>
             Punct asociat
             <select
@@ -362,11 +373,15 @@ export function Editor({
                 </option>
               )}
               <option value="">Neasociat</option>
-              {o.stops.map((s, k) => (
-                <option key={k} value={k}>
-                  {k + 1} · {s.site}
-                </option>
-              ))}
+              {o.stops.map((s, k) => {
+                const inactive = linkDelivery && !isDelivery(s);
+                if (inactive && k !== a.stop_index) return null;
+                return (
+                  <option key={k} value={k} disabled={inactive}>
+                    {k + 1} · {s.site}
+                  </option>
+                );
+              })}
             </select>
           </label>
         )}
@@ -463,9 +478,7 @@ export function Editor({
             (s, i) =>
               inactiveStop(i) && (
                 <div key={i}>
-                  {op?.dkv_dispatch && s.kind === "driver_change"
-                    ? point(i)
-                    : s.site}
+                  {secondaryPoint(i) ? point(i) : s.site}
                   <div className="pair">{times(i)}</div>
                 </div>
               ),
@@ -564,9 +577,7 @@ export function Editor({
         </div>
       </details>
       <h3>{quick ? "Puncte și observații" : "03 · Puncte și observații"}</h3>
-      {o.stops.map(
-        (s, i) => !(op?.dkv_dispatch && s.kind === "driver_change") && point(i),
-      )}
+      {o.stops.map((_, i) => !secondaryPoint(i) && point(i))}
       <button
         onClick={() =>
           change((d) =>

@@ -681,6 +681,7 @@ export default function Review({
       key={index + "-" + origins[index].join("-") + "-" + job.revision}
       quick={quick}
       order={o}
+      deliveryOnly={comparison?.task === "dostavka"}
       op={current}
       original={original}
       change={change}
@@ -863,6 +864,7 @@ export default function Review({
               <DkvPanel
                 key={job.revision + ":" + index}
                 item={comparison}
+                job={job}
                 order={o}
                 saved={previous}
                 disabled={locked}

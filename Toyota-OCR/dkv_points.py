@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from domain import Confirm, Issue, Job, Model, OrderDraft
 from pilot import SAMPLE_SHA
-from toyota_rules import dkv_line, line_code
+from toyota_rules import dispatch_indices, dkv_line, line_code, markers
 
 Family = Literal["DKV1", "DKV5"]
 ROLES = {"DKV1": ("pickup", "pickup", "delivery"), "DKV5": ("pickup", "delivery")}
@@ -26,6 +26,7 @@ class DkvPoint(Model):
 class DkvComparison(Model):
     order_index: int
     family: Family
+    task: Literal["dostavka", "zagruzka"] | None
     points: list[DkvPoint]
     reference: list[str]
     reference_version: int
@@ -60,25 +61,58 @@ def _signature(points):
     return json.dumps([(p.role, _name(p.site)) for p in points], ensure_ascii=False)
 
 
-def _points(job, index):
+def _projection(job, index):
+    order = job.draft.orders[index]
+    dkv, active = dispatch_indices(order)
+    # O notă combinată, Check sau două instrucțiuni nu stabilesc etapa curentă.
+    action = order.actions[active[0]] if dkv and len(active) == 1 else None
+    task = action.kind if action and all(t == action.kind for t in markers(action.note)) else None
+    delivery = task == "dostavka"
     origins = job.draft.source_orders
     ids = origins[index] if origins is not None else [index]
     # La reunirea orderelor, ciorna păstrează opririle în ordinea surselor.
     # După ștergerea unei opriri nu mai putem lega o citire neclară doar de poziția sa.
     unclear = {_name(text) for k in ids if 0 <= k < len(job.extraction.orders)
                for s in job.extraction.orders[k].stops
+               if not delivery or s.kind != "loading"
                if s.site.quality != "clear" or MASK.search(s.site.raw or "")
                for text in (s.site.raw, s.site.value) if text}
     points = []
-    for j, stop in enumerate(job.draft.orders[index].stops):
+    for j, stop in enumerate(order.stops):
         if stop.kind in TRANSIT:
             continue
         role = {"loading": "pickup", "delivery": "delivery", "unloading": "delivery"}.get(stop.kind, "unknown")
+        if delivery and role != "delivery":
+            continue
         site = (stop.site or "").strip() or None
         unresolved = not site or _name(site) in unclear or bool(MASK.search(site))
         points.append(DkvPoint(stop_index=j, role=role, site=site,
                                uncertain=role == "unknown" or unresolved))
-    return points
+    if delivery and action.stop_index is not None and points:
+        # O legătură explicită poate distinge două descărcări. Nu deducem
+        # o livrare dintr-o colectare, din destinația sarcinii sau din șablon.
+        linked = [p for p in points if p.stop_index == action.stop_index]
+        if linked:
+            points = linked
+        else:
+            # Păstrăm vizibile livrările găsite, fără a alege în locul operatorului.
+            for point in points:
+                point.uncertain = True
+    return task, points
+
+
+def _compare_delivery(points, reference):
+    if not points:
+        return "missing", "Livrarea lipsește din ciornă. Verifică punctul de livrare în original."
+    if len(points) > 1:
+        return "uncertain", "Apar mai multe livrări. Verifică în original care este activă."
+    if points[0].uncertain:
+        return "uncertain", "Verifică în original ce punct corespunde livrării."
+    if not reference:
+        return "unconfigured", "Verifică livrarea în original. Nu există încă o referință locală."
+    if _name(points[0].site) != _name(reference[0]):
+        return "different", "Punctul de livrare diferă de referința locală."
+    return "match", "Locul livrării corespunde referinței locale."
 
 
 def _compare(fam, points, reference):
@@ -135,11 +169,19 @@ def review(db, job):
             continue
         row = db.execute("SELECT sites, version FROM dkv_point_references WHERE family=?", (fam,)).fetchone()
         reference, version = (json.loads(row[0]), row[1]) if row else ([], 0)
-        points = _points(job, i)
-        status, message = _compare(fam, points, reference)
-        eligible = status in ("match", "different", "reversed", "unconfigured")
+        task, points = _projection(job, i)
+        if task == "dostavka":
+            reference = reference[-1:]
+            status, message = _compare_delivery(points, reference)
+        else:
+            status, message = _compare(fam, points, reference)
+            if task is None:
+                if status in ("match", "unconfigured"):
+                    status, message = "uncertain", ""
+                message = ("Verifică statutul din antet. Etapa activă nu este clară. " + message).strip()
+        eligible = task == "zagruzka" and status in ("match", "different", "reversed", "unconfigured")
         observed = 0
-        if points and not any(p.uncertain for p in points):
+        if task and points and status != "uncertain":
             observed, = db.execute("SELECT count(*) FROM dkv_point_observations WHERE family=? AND sequence=?",
                                    (fam, _signature(points))).fetchone()
         if not reference and eligible:
@@ -147,23 +189,35 @@ def review(db, job):
                 pending[fam] = _known_sequences(db, fam)
             if order.decision == "include":
                 pending[fam].add(_signature(points))
-        view.items.append(DkvComparison(order_index=i, family=fam, points=points, reference=reference,
+        view.items.append(DkvComparison(order_index=i, family=fam, task=task, points=points, reference=reference,
                                         reference_version=version, observations=observed, eligible=eligible,
                                         status=status, message=message))
     for item in view.items:
-        if item.status == "unconfigured" and len(pending[item.family] | {_signature(item.points)}) > 1:
+        if item.eligible and item.status == "unconfigured" and len(pending[item.family] | {_signature(item.points)}) > 1:
             item.status = "conflict"
             item.message = "Există mai multe variante. Alege referința după confirmarea importului."
     return view
 
 
-def warnings(db, job):
-    """Folosim acordul existent pentru avertismentele orderelor incluse."""
+def refresh_issues(db, job):
+    """Aplicăm aceeași proiecție la verificarea, salvarea și confirmarea ciornei private."""
+    if job.mode != "private" or job.status != "review":
+        return
+    inactive = set()
+    warnings = []
     for item in review(db, job).items:
-        if job.draft.orders[item.order_index].decision != "include" or item.status in ("match", "unconfigured"):
+        order = job.draft.orders[item.order_index]
+        if order.decision != "include":
             continue
-        yield Issue(code="DKV_POINTS", path=f"/orders/{item.order_index}/dkv-points", level="review",
-                    message=f"{item.family} · {item.message}")
+        if item.task == "dostavka":
+            inactive.update(f"/orders/{item.order_index}/stops/{j}/site"
+                            for j, stop in enumerate(order.stops) if stop.kind == "loading")
+        if item.status in ("match", "unconfigured"):
+            continue
+        warnings.append(Issue(code="DKV_POINTS", path=f"/orders/{item.order_index}/dkv-points", level="review",
+                              message=f"{item.family} · {item.message}"))
+    job.issues = [i for i in job.issues if i.code != "DKV_POINTS"
+                  and not (i.code == "REQUIRED" and i.path in inactive)] + warnings
 
 
 def _record(db, job, candidates):
@@ -177,10 +231,12 @@ def _record(db, job, candidates):
         fam = family(order.route)
         if not fam or order.decision != "include" or OrderDraft.model_validate_json(data) != order:
             continue
-        points = _points(job, index)
-        if not points or any(p.uncertain for p in points):
+        task, points = _projection(job, index)
+        if not task or not points or any(p.uncertain for p in points):
             continue
-        eligible = tuple(p.role for p in points) == ROLES[fam]
+        if task == "dostavka" and len(points) != 1:
+            continue
+        eligible = task == "zagruzka" and tuple(p.role for p in points) == ROLES[fam]
         db.execute("""INSERT INTO dkv_point_observations(order_id, family, sequence, eligible)
                       VALUES(?,?,?,?) ON CONFLICT(order_id) DO NOTHING""",
                    (record, fam, _signature(points), eligible))

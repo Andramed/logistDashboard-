@@ -66,6 +66,13 @@ class Store:
             raise ImportErrorResponse(403, "PRIVATE_ONLY", "Deschide importul cu PORNESTE-OPENAI.bat.")
         return job, row[1]
 
+    @staticmethod
+    def current_review(db, job):
+        # O ciornă din versiunea anterioară poate conține avertismente pentru
+        # colectări inactive. Recalculăm doar afișarea, fără a rescrie importul.
+        dkv_points.refresh_issues(db, job)
+        return job
+
     def upload(self, pdf, mode="demo"):
         if mode == "demo":
             try:
@@ -80,7 +87,7 @@ class Store:
             with self.connection() as db:
                 row = db.execute("SELECT job FROM imports WHERE digest=?", (digest,)).fetchone()
                 if row:
-                    return 200, read_stored_job(row[0])
+                    return 200, self.current_review(db, read_stored_job(row[0]))
             try:
                 count = process_pdf(pdf)
             except OcrError as error:
@@ -100,7 +107,7 @@ class Store:
         with self.connection(write=True) as db:
             row = db.execute("SELECT job FROM imports WHERE digest=?", (digest,)).fetchone()
             if row:
-                return 200, read_stored_job(row[0])
+                return 200, self.current_review(db, read_stored_job(row[0]))
             prefix = {"demo": "demo-", "local_review": "local-", "private": "ai-"}[mode]
             job = new_job(mode, prefix + secrets.token_hex(12), count)
             db.execute("INSERT INTO imports(id,digest,pdf,job) VALUES(?,?,?,?)",
@@ -109,7 +116,7 @@ class Store:
 
     def get(self, job_id):
         with self.connection() as db:
-            return self.row(db, job_id)[0]
+            return self.current_review(db, self.row(db, job_id)[0])
 
     def dkv_review(self, job_id, command=None):
         with self.connection(write=command is not None) as db:
@@ -277,10 +284,10 @@ class Store:
                     sync_trailer(order)
                 job.operations = operations(job.draft)
                 job.issues = issues_for(job.extraction, job.draft, job.page_count)
-                job.issues.extend(dkv_points.warnings(db, job))
+                dkv_points.refresh_issues(db, job)
             elif isinstance(command, Confirm):
                 job.issues = issues_for(job.extraction, job.draft, job.page_count)
-                job.issues.extend(dkv_points.warnings(db, job))
+                dkv_points.refresh_issues(db, job)
                 if any(issue.level == "block" for issue in job.issues):
                     raise ImportErrorResponse(422, "BLOCKED", "Corectează erorile.", job.issues)
                 if (sorted(command.checked_orders) != list(range(len(job.draft.orders)))

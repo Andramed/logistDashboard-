@@ -38,6 +38,13 @@ def private_test(directory, port=8767):
             else:
                 assert req.full_url == API + '/responses' and data['store'] is False
                 order = loading_example() if data['model'] == 'gpt-6.2-sol' else header_test()
+                if port == 8768 and len(images) == 1:
+                    from test_dkv_points import delivery_example, loading5
+                    if data['model'] == MODEL.name:
+                        order = loading5()
+                    elif data['model'] == 'gpt-6.3-astra':
+                        order = delivery_example()
+                        order.orders.append(delivery_example(present=False).orders[0])
                 order.orders[0].actions[0].origin = 'upper_left'
                 if len(images) == 2 and data['model'] == MODEL.name:
                     # Același antet fictiv incomplet în importuri diferite, pentru catalog.

@@ -286,6 +286,7 @@ export interface VehicleCatalog {
 export interface DkvComparison {
   order_index: number;
   family: "DKV1" | "DKV5";
+  task: "dostavka" | "zagruzka" | null;
   points: Array<DkvPoint>;
   reference: Array<string>;
   reference_version: number;

@@ -16,6 +16,7 @@ import {
 import type { Job, Draft, Issue } from "./api/contract";
 import {
   DkvReceipt,
+  deliveryTime,
   hasDkvWarning,
   isDkvLine,
   reviewIssues,
@@ -277,8 +278,14 @@ export function Summary({
                     .map((item) => (
                       <small key={i}>
                         {item.family} ·{" "}
-                        {item.points.map((v) => v.site || "Neclar").join(" → ")}
-                        {item.status === "unconfigured" &&
+                        {item.task === "dostavka" && "Livrare · "}
+                        {item.points
+                          .map((v) => v.site || "Neclar")
+                          .join(" → ") || "Lipsă"}
+                        {item.task === "dostavka" &&
+                          " · " + deliveryTime(job, item)}
+                        {item.eligible &&
+                          item.status === "unconfigured" &&
                           " · Prima referință la confirmare"}
                       </small>
                     ))}

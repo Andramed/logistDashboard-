@@ -51,6 +51,150 @@ async function confirm(page: Page) {
   return (await reply).json();
 }
 
+async function deliveries(page: Page, label: string) {
+  await page.goto(home);
+  await upload(page, label);
+  await button(page, "Verifică accesul").click();
+  await page.getByLabel("Model OpenAI").selectOption("gpt-6.3-astra");
+  await page.getByRole("checkbox", { name: /Am dreptul/ }).check();
+  await page.getByRole("button", { name: /Trimite la OpenAI/ }).click();
+  await expect(page.locator(".reviewProgress")).toContainText("0 din 2");
+}
+
+test("DOSTAVKA · două ordere cu 1, 2, 1, 2, livrare prezentă sau lipsă și ETA 00:00", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  let calls = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/recognize")) calls++;
+  });
+  await deliveries(page, "livrari");
+  const card = panel(page);
+  const dispatch = page.getByRole("group", { name: "Sarcina DKV" });
+  await expect(dispatch).toContainText("TMMF");
+  await expect(dispatch).toContainText("ETA 00:00");
+  await expect(card).toContainText("Livrare fără referință");
+  await expect(card).toContainText("ETA 00:00");
+  await expect(card).toContainText("Test B");
+  await expect(card).not.toContainText(
+    /Colectare|Punct în plus|Traseu conform|23:40|03:15/,
+  );
+  await expect(
+    card.locator(".dkvCompare > div").last().locator("li"),
+  ).toHaveCount(1);
+  await card.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath("livrare.png") });
+  await button(page, "Verifică Livrare · punctul 5").click();
+  await expect(page.getByLabel("Punct 5", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Punct 1", { exact: true })).toBeHidden();
+  await page.locator(".corrections .cancelled > summary").click();
+  await expect(page.getByLabel("Punct 1", { exact: true })).toHaveValue(
+    "Colectare test 1",
+  );
+  await page.locator(".corrections > summary").click();
+  await button(page, "Acceptă orderul").click();
+  await expect(page.locator(".orderKicker")).toContainText("Orderul 2");
+  await expect(card).toContainText("Livrare lipsă");
+  await expect(card).toContainText("Nicio livrare identificată");
+  await expect(card).not.toContainText(
+    /Colectare|Punct în plus|Traseu conform|Test B/,
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await card.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath("livrare-lipsa.png") });
+  await button(page, "Acceptă orderul").click();
+  const summary = page.locator(".summary");
+  await expect(summary).toContainText("Livrare · Test B · ETA 00:00");
+  await expect(summary).toContainText("Livrare · Lipsă · ETA 00:00");
+  await expect(summary).not.toContainText(
+    /Colectare test|în plus|Prima referință/,
+  );
+  await expect(
+    summary.locator(".notice").filter({ hasText: /Livrarea lipsește/ }),
+  ).toHaveCount(1);
+  await page.getByRole("checkbox", { name: /Am consultat/ }).check();
+  const reply = page.waitForResponse((r) => r.url().endsWith("/confirm"));
+  await button(page, "Confirmă importul · 2 ordere").click();
+  const done = await (await reply).json();
+  expect(done.extraction.orders[0].stops).toHaveLength(5);
+  expect(done.draft.orders[1].stops).toHaveLength(4);
+  await expect(receipt(page)).toContainText("Livrare lipsă");
+  await expect(receipt(page)).not.toContainText(
+    /Colectare test|Schimbă referința|Stabilește referința/,
+  );
+  await button(page, "Închide importul").click();
+  await upload(page, "livrari");
+  await expect(receipt(page)).toContainText("cu această livrare · 1");
+  expect(calls).toBe(1);
+});
+
+test("DKV5 · corectarea livrării, ETA absentă și schimbarea statutului în editor", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await deliveries(page, "statut");
+  const card = panel(page);
+  const edit = page.locator(".corrections > summary");
+  const save = button(page, "Salvează ciorna");
+  const task = page.getByLabel("Acțiune", { exact: true });
+  const note = page.getByLabel("Nota 1", { exact: true });
+  const point = page.getByLabel("Punct 5", { exact: true });
+  await expect(card).toContainText("ETA 00:00");
+  await edit.click();
+  await page.getByLabel("Linie", { exact: true }).fill("DKV5 08");
+  await page.getByLabel("Ora de sosire la TMMF", { exact: true }).fill("");
+  await point.fill("Destinație ?");
+  await expect(card).toContainText("Salvează ciorna");
+  await save.click();
+  await expect(card).toContainText("Puncte fixe · DKV5");
+  await expect(card).toContainText("Livrare de verificat");
+  await expect(card).toContainText("Fără oră");
+  await expect(card).not.toContainText(/Colectare|în plus|00:00|23:40|03:15/);
+  await edit.click();
+  await point.fill("Test B");
+  await button(page, "+ Punct").click();
+  await page.getByLabel("Punct 6", { exact: true }).fill("Alternativă test");
+  await page
+    .getByLabel("Tip punct", { exact: true })
+    .last()
+    .selectOption("delivery");
+  await save.click();
+  await expect(card).toContainText("Apar mai multe livrări");
+  await edit.click();
+  const link = page.getByLabel("Punct asociat");
+  await expect(link.locator("option")).toHaveCount(3);
+  await link.selectOption("4");
+  await save.click();
+  await expect(card).toContainText("Livrare fără referință");
+  await expect(card).toContainText("Test B");
+  await expect(card).not.toContainText(/Alternativă test|Colectare|în plus/);
+  await edit.click();
+  await task.selectOption("zagruzka");
+  await note.fill("ZAGRUZKA");
+  await expect(card).toContainText("Salvează ciorna");
+  await save.click();
+  await expect(card).toContainText("Punct în plus");
+  await expect(
+    card.locator(".dkvCompare > div").first().locator("li"),
+  ).toHaveCount(6);
+  await expect(
+    card.locator(".dkvCompare > div").last().locator("li"),
+  ).toHaveCount(2);
+  await edit.click();
+  await expect(
+    page.getByLabel("Locul primei încărcări", { exact: true }),
+  ).toBeVisible();
+  await task.selectOption("check");
+  await note.fill("Check");
+  await save.click();
+  await expect(card).toContainText("Statut de verificat");
+  await expect(card).toContainText("Etapa activă nu este clară");
+  await expect(card).not.toContainText(
+    /Traseu conform|Etapa așteptată|ETA 00:00/,
+  );
+});
+
 test("Puncte DKV · prima confirmare, alternativă, redeschidere și schimbare explicită", async ({
   page,
   request,
@@ -217,7 +361,9 @@ test("Puncte DKV · lipsă, neclaritate, linie din altă familie și reîncercar
   await panel(page).locator("summary").click();
   await expect(panel(page)).not.toContainText("Colectare 2");
   await button(page, "Verifică Colectare 1 · punctul 1").click();
-  await page.getByLabel("Punct 1", { exact: true }).fill("Punct ? test");
+  await page
+    .getByLabel("Locul primei încărcări", { exact: true })
+    .fill("Punct ? test");
   await button(page, "Salvează ciorna").click();
   await expect(panel(page)).toContainText("Punct neclar");
   await expect(panel(page)).toContainText("nu poate deveni referință");
@@ -250,7 +396,9 @@ test("Puncte DKV · două variante în primul import se păstrează până la al
   await button(page, "Salvează ciorna").click();
   await expect(page.locator(".orderKicker")).toContainText("Orderul 2");
   await page.getByText("Corectează datele", { exact: true }).click();
-  await page.getByLabel("Punct 1", { exact: true }).fill("Colectare fictivă B");
+  await page
+    .getByLabel("Locul primei încărcări", { exact: true })
+    .fill("Colectare fictivă B");
   await button(page, "Salvează ciorna").click();
   await button(page, "Acceptă orderul").click();
   await expect(page.locator(".orderKicker")).toContainText("Orderul 1");

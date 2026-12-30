@@ -8,6 +8,7 @@ import type {
   OrderDraft,
 } from "./api/contract";
 import { api, ToyotaError } from "./api/toyota";
+import { when } from "./reviewModel";
 import "./dkvPoints.css";
 
 const titles = {
@@ -21,6 +22,27 @@ const titles = {
   uncertain: "Punct neclar",
   conflict: "Variante de verificat",
 };
+
+const deliveryTitles: Partial<Record<DkvComparison["status"], string>> = {
+  match: "Locul livrării corespunde",
+  missing: "Livrare lipsă",
+  different: "Livrare diferită",
+  unconfigured: "Livrare fără referință",
+};
+
+function title(item: DkvComparison) {
+  if (!item.task) return "Statut de verificat";
+  return item.task === "dostavka"
+    ? (deliveryTitles[item.status] ?? "Livrare de verificat")
+    : titles[item.status];
+}
+
+export function deliveryTime(job: Job, item: DkvComparison) {
+  const stage = job.operations
+    .find((op) => op.order_index === item.order_index)
+    ?.stages.find((s) => s.task === "dostavka");
+  return stage ? when({ ...stage, date: null }) : "Fără oră";
+}
 
 // Numărul liniei din operations este deja formatat de server.
 export function isDkvLine(line?: string | null) {
@@ -98,13 +120,16 @@ type Correction = (path: string) => void;
 
 function RouteDetails({
   item,
+  job,
   correct,
 }: {
   item: DkvComparison;
+  job: Job;
   correct?: Correction;
 }) {
   const { points, reference, family } = item;
-  const pickups = family === "DKV1" ? 2 : 1;
+  const delivery = item.task === "dostavka";
+  const pickups = delivery ? 0 : family === "DKV1" ? 2 : 1;
   let pickup = 0;
   return (
     <>
@@ -112,7 +137,13 @@ function RouteDetails({
       <div className="dkvCompare">
         <div>
           <strong>{correct ? "În ciornă" : "În order"}</strong>
-          {!points.length && <p>Fără puncte identificate</p>}
+          {!points.length && (
+            <p>
+              {delivery
+                ? "Nicio livrare identificată"
+                : "Fără puncte identificate"}
+            </p>
+          )}
           <ol>
             {points.map((point) => {
               const role =
@@ -151,11 +182,18 @@ function RouteDetails({
               );
             })}
           </ol>
+          {delivery && <p>Sosire din antet · {deliveryTime(job, item)}</p>}
         </div>
         {item.status !== "match" && (
           <div>
             <strong>
-              {reference.length ? "Referință locală" : "Ordinea așteptată"}
+              {reference.length
+                ? "Referință locală"
+                : delivery
+                  ? "Etapa așteptată"
+                  : item.task
+                    ? "Ordinea așteptată"
+                    : "Traseul complet"}
             </strong>
             <ol>
               {Array.from({ length: pickups + 1 }, (_, i) => (
@@ -172,8 +210,10 @@ function RouteDetails({
       </div>
       {item.observations > 0 && (
         <p>
-          Ordere confirmate cu aceste puncte în această ordine ·{" "}
-          {item.observations}
+          {delivery
+            ? "Ordere confirmate cu această livrare"
+            : "Ordere confirmate cu aceste puncte în această ordine"}{" "}
+          · {item.observations}
         </p>
       )}
     </>
@@ -182,12 +222,14 @@ function RouteDetails({
 
 export function DkvPanel({
   item,
+  job,
   order,
   saved,
   correct,
   disabled,
 }: {
   item: DkvComparison;
+  job: Job;
   order: OrderDraft;
   saved: OrderDraft;
   correct: Correction;
@@ -195,6 +237,7 @@ export function DkvPanel({
 }) {
   if (
     order.route !== saved.route ||
+    JSON.stringify(order.actions) !== JSON.stringify(saved.actions) ||
     order.stops.length !== saved.stops.length ||
     order.stops.some(
       (stop, i) =>
@@ -213,23 +256,25 @@ export function DkvPanel({
       data-field="dkv-points"
       tabIndex={-1}
       data-warning={warn}
-      open={warn}
+      open={warn || item.task === "dostavka"}
       inert={disabled}
     >
       <summary>
         <span>
           <MapPin aria-hidden="true" /> Puncte fixe · {item.family}
         </span>
-        <b>{titles[item.status]}</b>
+        <b>{title(item)}</b>
       </summary>
-      <RouteDetails item={item} correct={correct} />
+      <RouteDetails item={item} job={job} correct={correct} />
       {warn && item.eligible && (
         <p>
           Confirmarea păstrează varianta observată. Referința se schimbă doar
           prin alegere explicită.
         </p>
       )}
-      {warn && !item.eligible && <p>Acest traseu nu poate deveni referință.</p>}
+      {warn && !item.eligible && item.task !== "dostavka" && (
+        <p>Acest traseu nu poate deveni referință.</p>
+      )}
     </details>
   );
 }
@@ -282,12 +327,12 @@ export function DkvReceipt({ job }: { job: Job }) {
             <summary>
               Orderul {item.order_index + 1} · {item.family}
               <b>
-                {item.status === "match"
+                {item.status === "match" && item.eligible
                   ? "Referință locală"
-                  : titles[item.status]}
+                  : title(item)}
               </b>
             </summary>
-            <RouteDetails item={item} />
+            <RouteDetails item={item} job={job} />
             {item.eligible &&
               item.status !== "match" &&
               (active ? (

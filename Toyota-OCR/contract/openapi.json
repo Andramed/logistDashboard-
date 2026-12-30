@@ -3864,6 +3864,21 @@
             "title": "Family",
             "type": "string"
           },
+          "task": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dostavka",
+                  "zagruzka"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
           "points": {
             "items": {
               "$ref": "#/components/schemas/DkvPoint"
@@ -3913,6 +3928,7 @@
         "required": [
           "order_index",
           "family",
+          "task",
           "points",
           "reference",
           "reference_version",
