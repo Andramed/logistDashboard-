@@ -129,3 +129,81 @@
     padding: 18px;
   }
 }
+
+/* Lista confirmată folosește aceleași câmpuri ca verificarea, fără decizii. */
+main.confirmedImport {
+  width: min(1536px, 96%);
+  padding-top: 20px;
+}
+.confirmedImport .layout {
+  margin-top: 18px;
+}
+.confirmedImport .steps {
+  margin-bottom: 14px;
+}
+.confirmedImport .file {
+  padding: 8px 12px;
+  margin-bottom: 14px;
+}
+.confirmedImport .file small {
+  display: inline-block;
+  margin-left: 10px;
+}
+@media (min-width: 951px) {
+  .confirmedImport .layout {
+    grid-template-columns: minmax(0, 1fr) 310px;
+    align-items: start;
+    gap: 18px;
+  }
+  .confirmedImport .layout > section {
+    padding: 20px;
+  }
+}
+.receipt.compact[role="status"] {
+  margin: 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.receipt.compact h2 {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-right: 12px;
+}
+.receipt.compact > p {
+  display: inline;
+  vertical-align: middle;
+}
+.receipt.compact h2 svg {
+  animation: none;
+}
+.receipt.compact .compactList {
+  margin-top: 14px;
+  border-radius: 12px;
+  overflow: auto;
+}
+.receipt.compact .compactColumns {
+  grid-template-columns: 1fr 1fr 1.65fr 1.05fr 2fr;
+  min-width: 720px;
+  padding: 7px 12px;
+}
+.receipt.compact .compactChecks small {
+  margin-top: 0;
+}
+.receipt.compact .dkvReceipt {
+  margin-top: 22px;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+}
+.dkvReceipt h3 {
+  font-size: 14px;
+  margin: 0;
+}
+.dkvReceipt .dkvPoints {
+  margin: 8px 0 0;
+}
+.dkvReceipt .dkvPoints summary b {
+  margin-left: auto;
+}

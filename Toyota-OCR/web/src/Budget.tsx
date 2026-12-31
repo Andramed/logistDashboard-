@@ -6,14 +6,17 @@ import {
   ChevronDown,
   Clock3,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import type { Snapshot } from "./api/contract";
 export const fmt = (n: number) => n.toLocaleString("ro-RO");
 export function Budget({
   snapshot: s,
   privateMode,
+  children,
 }: {
   snapshot: Snapshot | null | undefined;
   privateMode?: boolean;
+  children?: ReactNode;
 }) {
   return (
     <aside>
@@ -35,6 +38,7 @@ export function Budget({
       {privateMode && (
         <small>Plafonul aplicației nu reflectă soldul contului OpenAI.</small>
       )}
+      {children}
       {s === undefined ? (
         "Se încarcă…"
       ) : !s ? (

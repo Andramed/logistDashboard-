@@ -43,7 +43,6 @@
   margin-top: 7px;
 }
 .aiInfo b svg,
-.aiUsage b svg,
 .aiUsage strong {
   color: var(--mint);
 }
@@ -158,4 +157,35 @@
   .aiUsage {
     padding: 14px;
   }
+}
+
+.consumption > button {
+  width: 100%;
+  margin-top: 16px;
+}
+.usageWarning {
+  color: #f6cb81;
+}
+.usageDialog {
+  padding: 0;
+  width: min(540px, 92vw);
+  max-height: 85vh;
+  border: 1px solid #395067;
+  border-radius: 16px;
+  color: #eef3fb;
+  background: #111a28;
+  box-shadow: 0 24px 72px #0008;
+}
+.usageDialog::backdrop {
+  background: #040911bb;
+}
+.usageDialog > div {
+  padding: 24px;
+}
+.usageDialog .aiUsage {
+  margin-bottom: 0;
+}
+.usageDialog .aiUsage small:first-child {
+  color: #e1ebf9;
+  font-weight: 600;
 }

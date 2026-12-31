@@ -189,6 +189,59 @@ test("Listă · laptop, nicio selecție implicită și confirmare finală separa
     accept_warnings: true,
   });
   await expect(page.getByText("Import local confirmat")).toBeVisible();
+  const receipt = page.getByRole("region", { name: "Ordere confirmate" });
+  const delivery = receipt.getByRole("article", { name: /DKV103/ });
+  const loading = receipt.getByRole("article", { name: /DKV509/ });
+  const checkResult = async () => {
+    await expect(receipt.getByRole("article")).toHaveCount(2);
+    for (const text of [
+      "LTM8101",
+      "GEF 1",
+      "0101",
+      "GEF 2",
+      "0201",
+      "Dostavka",
+      "Test B",
+      "ETA 00:00",
+      "Notă fără moment",
+      "Compară textul inițial",
+    ]) {
+      await expect(delivery).toContainText(text);
+    }
+    await expect(delivery).not.toContainText(/Colectare|03:15|23:40/);
+    for (const text of ["LTM8102", "Zagruzka", "Test A", "Test B", "23:40"]) {
+      await expect(loading).toContainText(text);
+    }
+    await expect(receipt.locator("input,button,code")).toHaveCount(0);
+    await expect(page.locator(".receipt")).not.toContainText(/Orderul [12]/);
+    await expect(
+      button(page, /Confirmă importul|Verifică orderele|Trimite la OpenAI/),
+    ).toHaveCount(0);
+    expect(
+      await receipt.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+  };
+  await checkResult();
+  await page.screenshot({
+    path: test.info().outputPath("rezultat.png"),
+    fullPage: true,
+  });
+  await page.route("**/toyota/budget", (route) => route.abort());
+  await page.reload();
+  await checkResult();
+  const budget = page.getByRole("complementary");
+  await expect(budget).toContainText("Buget indisponibil");
+  await expect(budget).toContainText("Estimare locală");
+  await expect(budget).toContainText("nu reflectă soldul");
+  await budget.getByRole("button", { name: "Consum de tokeni" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Consum raportat de OpenAI",
+  });
+  await expect(dialog).toContainText("1.800 tokeni");
+  await expect(dialog).toContainText("Pag. 1");
+  await page.screenshot({ path: test.info().outputPath("consum.png") });
+  await dialog.getByRole("button", { name: "Închide" }).click();
+  await expect(dialog).toBeHidden();
   expect(posts.filter((v) => v === "recognize")).toHaveLength(1);
   expect(posts.filter((v) => v === "confirm")).toHaveLength(1);
 });
@@ -328,4 +381,141 @@ test("Listă · schimbare în altă filă după acceptarea grupului, înainte de
   await button(page, "Listă compactă").click();
   await expect(row(page, 1)).toContainText("ETA 04:30");
   await expect(check(page, 1)).not.toBeChecked();
+});
+
+test("Rezultat · excludere, indici păstrați și eroare locală la citirea punctelor", async ({
+  page,
+}) => {
+  const writes: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() !== "GET") writes.push(r.url().split("/").at(-1)!);
+  });
+  await read(page, "exclus");
+  await button(page, "Detalii order 1").click();
+  await button(page, "Ignoră orderul").click();
+  await check(page, 2).check();
+  await group(page, 1).click();
+  await warning(page).check();
+  await button(page, "Confirmă importul · 1 order").click();
+  const receipt = page.getByRole("region", { name: "Ordere confirmate" });
+  await expect(receipt.getByRole("article")).toHaveCount(1);
+  await expect(receipt).toContainText("DKV509");
+  await expect(receipt).toContainText("LTM8102");
+  await expect(receipt).toContainText("Test B");
+  await expect(receipt).not.toContainText(/LTM8101|DKV103|ETA 00:00/);
+  const before = [...writes];
+  await page.route(
+    "**/dkv-points",
+    (r) => r.fulfill({ status: 503, body: "" }),
+    { times: 1 },
+  );
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText(
+    "Punctele fixe nu au putut fi verificate",
+  );
+  await expect(receipt).toContainText("23:40");
+  await expect(receipt).toContainText("Compară textul inițial");
+  await button(page, "Reîncearcă verificarea punctelor").click();
+  await expect(receipt).toContainText("Test B");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(writes).toEqual(before);
+});
+
+test("Rezultat · șase ordere pe trei pagini, cu linii repetate și consum parțial", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const posts: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST") posts.push(r.url().split("/").at(-1)!);
+  });
+  const id = await read(page, "trei-pagini", 3);
+  for (let pair = 0; pair < 3; pair++) {
+    if (pair) {
+      await button(page, /Analizează alte pagini/).click();
+      await consent(page).check();
+      await send(page).click();
+    }
+    await check(page, 2 * pair + 1).check();
+    await check(page, 2 * pair + 2).check();
+    await group(page, 2).click();
+  }
+  await warning(page).check();
+  await button(page, "Confirmă importul · 6 ordere").click();
+  const receipt = page.getByRole("region", { name: "Ordere confirmate" });
+  await expect(receipt.getByRole("article")).toHaveCount(6);
+  await expect(receipt.getByRole("article", { name: /DKV103/ })).toHaveCount(3);
+  await expect(receipt.getByRole("article", { name: /DKV509/ })).toHaveCount(3);
+  await expect(receipt.getByText("Test B", { exact: true })).toHaveCount(3);
+  for (const pageNumber of [1, 2, 3])
+    await expect(
+      receipt.getByText("Pag. " + pageNumber, { exact: true }),
+    ).toHaveCount(2);
+  await page.screenshot({
+    path: test.info().outputPath("sase-ordere.png"),
+    fullPage: true,
+  });
+  const usage = button(page, "Consum de tokeni");
+  const dialog = page.getByRole("dialog");
+  await usage.click();
+  await expect(dialog).toContainText("5.400 tokeni");
+  for (const n of [1, 2, 3])
+    await expect(dialog).toContainText("Pag. " + n + " ·");
+  await page.keyboard.press("Escape");
+  // La redeschidere simulăm numai răspunsul de citire. O încercare fără
+  // raport nu trebuie însumată în client și nici afișată drept cost zero.
+  await page.route(id, async (route) => {
+    const response = await route.fetch();
+    const job = await response.json();
+    job.openai_batches.unshift({
+      pages: [1, 2],
+      model: "model-test",
+      prompt_version: "test",
+      usage: null,
+      error_code: "USAGE_UNKNOWN",
+    });
+    await route.fulfill({ response, json: job });
+  });
+  await page.reload();
+  await expect(receipt.getByRole("article")).toHaveCount(6);
+  await expect(page.getByRole("complementary")).toContainText(
+    "Consum raportat parțial",
+  );
+  await usage.click();
+  await expect(dialog).toContainText("5.400 tokeni");
+  await expect(dialog).toContainText("Pag. 1, 2 · model-test · Nereușit");
+  await expect(dialog).toContainText("Fără consum raportat");
+  await expect(dialog).not.toContainText(/\b0 tokeni/);
+  await page.keyboard.press("Escape");
+  expect(posts.filter((v) => v === "recognize")).toHaveLength(3);
+  expect(posts.filter((v) => v === "confirm")).toHaveLength(1);
+});
+
+test("Rezultat · ETA eliminată din ciornă rămâne absentă, inclusiv după reîncărcare", async ({
+  page,
+}) => {
+  await read(page, "fara-eta");
+  await button(page, "Detalii order 1").click();
+  await page.locator(".corrections > summary").click();
+  await page.getByLabel("Ora de sosire la TMMF", { exact: true }).fill("");
+  await button(page, "Salvează ciorna").click();
+  await expect(page.getByText(/Ciornă salvată/)).toBeVisible();
+  await button(page, "Acceptă orderul").click();
+  await check(page, 2).check();
+  await group(page, 1).click();
+  await warning(page).check();
+  await button(page, "Confirmă importul · 2 ordere").click();
+  const delivery = page
+    .getByRole("region", { name: "Ordere confirmate" })
+    .getByRole("article", { name: /DKV103/ });
+  for (let visit = 0; visit < 2; visit++) {
+    if (visit) await page.reload();
+    await expect(delivery).toContainText("Test B");
+    await expect(delivery).toContainText("Fără oră");
+    await expect(delivery).toContainText(
+      "Verifică sus în stânga ora de sosire",
+    );
+    await expect(delivery).not.toContainText(/00:00|23:40/);
+  }
 });

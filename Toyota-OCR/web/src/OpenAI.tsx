@@ -1,12 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import {
-  Sparkles,
-  ShieldCheck,
-  Send,
-  X,
-  Eye,
-  CheckCircle2,
-} from "lucide-react";
+import { Sparkles, ShieldCheck, Send, X, Eye, ChartColumn } from "lucide-react";
 import type { Job, Settings, Snapshot, Decision } from "./api/contract";
 import { api, ToyotaError } from "./api/toyota";
 import { fmt } from "./Budget";
@@ -394,37 +387,104 @@ export function PagePicker({
   );
 }
 
-export function Consumption({ job }: { job: Job }) {
-  if (!job.openai_batches?.length || job.status === "processing") return null;
+export function Consumption({ job }: { job?: Job }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const batches = job?.openai_batches ?? [];
+  const total = job?.usage?.total_tokens;
+  const processing = job?.status === "processing";
+  const incomplete = batches.some((batch) => !batch.usage);
+  const failed = batches.some((batch) => batch.error_code);
   return (
-    <div className="aiUsage">
-      {job.usage && (
-        <div className="aiLine">
-          <b>
-            <CheckCircle2 />
-            Consum raportat de OpenAI
-          </b>
-          <strong>{fmt(job.usage.total_tokens!)} tokeni</strong>
-        </div>
-      )}
-      {job.openai_batches.map((batch, i) => (
-        <div key={i}>
-          <small>
-            Pag. {batch.pages.join(", ")} · {batch.model}{" "}
-            {batch.error_code && "· Nereușit"}
-          </small>
-          {batch.usage ? (
-            <small>
-              {batch.usage.group === "advanced" ? "Avansat" : "Standard"} ·{" "}
-              {fmt(batch.usage.input_tokens)} intrare ·{" "}
-              {fmt(batch.usage.output_tokens)} ieșire ·{" "}
-              {fmt(batch.usage.total_tokens!)} total
-            </small>
-          ) : (
-            <small>Fără consum raportat</small>
+    <div className="consumption">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => dialog.current?.showModal()}
+      >
+        <ChartColumn aria-hidden="true" /> Consum de tokeni
+      </button>
+      {processing ? (
+        <small>Se procesează paginile…</small>
+      ) : failed || incomplete ? (
+        <small className="usageWarning">
+          {failed && "Există cereri nereușite. "}
+          {incomplete &&
+            (total == null
+              ? "Fără consum raportat."
+              : "Consum raportat parțial.")}
+        </small>
+      ) : null}
+      <dialog
+        className="usageDialog"
+        ref={dialog}
+        aria-labelledby="usageTitle"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        <div>
+          <div className="aiLine">
+            <h2 id="usageTitle">Consum raportat de OpenAI</h2>
+            <button type="button" onClick={() => dialog.current?.close()}>
+              <X aria-hidden="true" /> Închide
+            </button>
+          </div>
+          <p>
+            Consumul importului curent, separat de estimarea bugetului zilnic.
+          </p>
+          {processing && <p>Se procesează paginile…</p>}
+          {job?.error_code && (
+            <p className="usageWarning">{describeError(job.error_code)}</p>
+          )}
+          <div className="aiUsage">
+            <div className="aiLine">
+              <b>Total raportat</b>
+              <strong>
+                {total != null
+                  ? fmt(total) + " tokeni"
+                  : job?.usage
+                    ? "Total indisponibil"
+                    : "Fără consum raportat"}
+              </strong>
+            </div>
+            {batches.map((batch, i) => (
+              <div key={i}>
+                <small>
+                  Pag. {batch.pages.join(", ")} · {batch.model}
+                  {batch.error_code && (
+                    <span className="usageWarning"> · Nereușit</span>
+                  )}
+                </small>
+                {batch.usage ? (
+                  <small>
+                    {batch.usage.group &&
+                      (batch.usage.group === "advanced"
+                        ? "Avansat · "
+                        : "Standard · ")}
+                    {fmt(batch.usage.input_tokens)} intrare ·{" "}
+                    {fmt(batch.usage.output_tokens)} ieșire ·{" "}
+                    {batch.usage.total_tokens == null
+                      ? "Total indisponibil"
+                      : fmt(batch.usage.total_tokens) + " total"}
+                  </small>
+                ) : (
+                  <small>
+                    {processing && i === batches.length - 1
+                      ? "În curs…"
+                      : "Fără consum raportat"}
+                  </small>
+                )}
+              </div>
+            ))}
+          </div>
+          {incomplete && !processing && (
+            <p className="usageWarning">
+              Lipsa unui raport de consum nu garantează că cererea a fost
+              gratuită.
+            </p>
           )}
         </div>
-      ))}
+      </dialog>
     </div>
   );
 }

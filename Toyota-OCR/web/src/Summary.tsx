@@ -20,9 +20,14 @@ import {
   hasDkvWarning,
   isDkvLine,
   reviewIssues,
-  type useDkvPoints,
+  useDkvPoints,
 } from "./DkvPoints";
 import { reviewStatus } from "./reviewModel";
+import {
+  CompactFields,
+  CompactHeadings,
+  compactOrderLabel,
+} from "./CompactFields";
 import "./summary.css";
 
 const labels = { include: "Inclus", exclude: "Exclus", pending: "De decis" };
@@ -452,9 +457,95 @@ export function Summary({
   );
 }
 
+function ReceiptWarnings({ issues }: { issues: Issue[] }) {
+  // Un singur mesaj pentru citirile care au cerut aceeași verificare.
+  const messages = new Map<string, number>();
+  for (const issue of issues) {
+    messages.set(issue.message, (messages.get(issue.message) ?? 0) + 1);
+  }
+  return Array.from(messages, ([message, n]) => (
+    <small className="compactWarning" key={message}>
+      {message}
+      {n > 1 && " (×" + n + ")"}
+    </small>
+  ));
+}
+
+function ConfirmedOrders({ job }: { job: Job }) {
+  const dkv = useDkvPoints(job);
+  const draft = job.draft;
+  const rows =
+    draft?.orders
+      .map((order, index) => ({ order, index, issues: [] as Issue[] }))
+      .filter(({ order }) => order.decision === "include") ?? [];
+  if (!rows.length || rows.length !== job.saved_ids.length)
+    return <p role="alert">Lista orderelor confirmate nu este disponibilă.</p>;
+
+  // Indicii din ciornă rămân cei inițiali, inclusiv după excluderi.
+  // O citire din original poate aparține mai multor ordere separate.
+  const general: Issue[] = [];
+  for (const issue of job.issues) {
+    const match = issue.path.match(/^\/(extraction\/)?orders\/(\d+)(?:\/|$)/);
+    if (!match) {
+      general.push(issue);
+      continue;
+    }
+    const source = Number(match[2]);
+    for (const row of rows) {
+      const matches = match[1]
+        ? (draft?.source_orders?.[row.index] ?? [row.index]).includes(source)
+        : row.index === source;
+      if (matches) row.issues.push(issue);
+    }
+  }
+
+  return (
+    <>
+      <section className="compactList" aria-label="Ordere confirmate">
+        <div className="compactColumns compactHeaders" aria-hidden="true">
+          <CompactHeadings />
+          <span>Avertismente la confirmare</span>
+        </div>
+        {rows.map(({ order, index, issues }) => {
+          const op = job.operations.find((o) => o.order_index === index);
+          const comparison = dkv.data?.items.find(
+            (item) => item.order_index === index,
+          );
+          return (
+            <article
+              className="compactColumns compactRow"
+              key={index}
+              aria-label={compactOrderLabel(order, op?.line_number)}
+            >
+              <CompactFields
+                order={order}
+                op={op}
+                comparison={comparison}
+                showPages
+              />
+              <div className="compactChecks">
+                {issues.length ? (
+                  <ReceiptWarnings issues={issues} />
+                ) : (
+                  <small>Fără avertismente</small>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </section>
+      <ReceiptWarnings issues={general} />
+      <DkvReceipt job={job} dkv={dkv} />
+    </>
+  );
+}
+
 export function Receipt({ job }: { job: Job }) {
   return (
-    <div className="receipt" role="status">
+    <div
+      className={job.mode === "private" ? "receipt compact" : "receipt"}
+      role="status"
+    >
       <h2>
         <CheckCircle2 />
         {job.mode === "demo" ? "Simulare finalizată" : "Import local confirmat"}
@@ -464,10 +555,11 @@ export function Receipt({ job }: { job: Job }) {
         {job.saved_ids.length === 1 ? "inclus" : "incluse"} ·{" "}
         {job.mode === "demo" ? "doar în Demo" : "salvare locală"}
       </p>
-      {job.saved_ids.map((id) => (
-        <code key={id}>{id}</code>
-      ))}
-      {job.mode === "private" && <DkvReceipt key={job.id} job={job} />}
+      {job.mode === "private" ? (
+        <ConfirmedOrders key={job.id} job={job} />
+      ) : (
+        job.saved_ids.map((id) => <code key={id}>{id}</code>)
+      )}
     </div>
   );
 }

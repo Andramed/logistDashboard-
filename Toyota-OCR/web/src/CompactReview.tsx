@@ -9,17 +9,11 @@ import {
   FilePlus2,
   PanelsTopLeft,
 } from "lucide-react";
-import type {
-  CompactOrder,
-  Job,
-  Operation,
-  Order,
-  ReviewedOrder,
-} from "./api/contract";
+import type { CompactOrder, Job, Order, ReviewedOrder } from "./api/contract";
 import { analyzedPages, api, ToyotaError } from "./api/toyota";
-import { blocksOrder, reviewStatus, tasks, when } from "./reviewModel";
+import { blocksOrder, reviewStatus } from "./reviewModel";
 import { count } from "./Summary";
-import "./compactReview.css";
+import { CompactFields, CompactHeadings } from "./CompactFields";
 
 type Props = {
   job: Job;
@@ -33,49 +27,6 @@ type Props = {
   accepted: (job: Job, ids: number[]) => void;
   reload: (job: Job) => void;
 };
-
-function ActivePoint({ op, row }: { op?: Operation; row?: CompactOrder }) {
-  if (!op?.stages.length) return <span>Program de verificat</span>;
-  if (op.stages.length > 1 || (row?.points && !row.points.task)) {
-    return (
-      <div className="compactStage">
-        <strong>Etapă de verificat</strong>
-        <span>{op.stages.map((stage) => tasks[stage.task]).join(" · ")}</span>
-      </div>
-    );
-  }
-  return op.stages.map((stage) => {
-    const delivery =
-      stage.task === "dostavka" && row?.points?.task === "dostavka";
-    const places = row?.points?.points ?? [];
-    // La livrare, destinația operațională nu înlocuiește un punct lipsă din ciornă.
-    const site = delivery
-      ? places.length === 1
-        ? places[0].site || "Loc neclar"
-        : places.length
-          ? "Mai multe livrări"
-          : "Livrare lipsă"
-      : stage.destination;
-    return (
-      <div className="compactStage" key={stage.action_index}>
-        <strong>
-          {tasks[stage.task]}
-          {delivery && stage.destination && " · " + stage.destination}
-        </strong>
-        <span>{site || "Punct de verificat"}</span>
-        {stage.task === "zagruzka" && places.length > 1 && (
-          <small>
-            Apoi ·{" "}
-            {places
-              .slice(1)
-              .map((p) => p.site || "Neclar")
-              .join(" → ")}
-          </small>
-        )}
-      </div>
-    );
-  });
-}
 
 function Checks({
   row,
@@ -361,10 +312,7 @@ export function CompactReview({
       <section className="compactList" aria-label="Lista orderelor">
         <div className="compactColumns compactHeaders" aria-hidden="true">
           <span>Order</span>
-          <span>Linie · Camion</span>
-          <span>Remorci</span>
-          <span>Etapă · Punct activ</span>
-          <span>Moment</span>
+          <CompactHeadings />
           <span>Verificări</span>
           <span>Decizie</span>
           <span />
@@ -372,7 +320,6 @@ export function CompactReview({
         {filtered.map((i) => {
           const order = orders[i];
           const op = job.operations.find((o) => o.order_index === i);
-          const paired = op?.trailers.some((t) => t.role !== "tour");
           const row = items?.[i];
           const sources = draft.source_orders?.[i] ?? [i];
           const original =
@@ -393,46 +340,7 @@ export function CompactReview({
                 <strong>#{i + 1}</strong>
                 <small>Pag. {order.pages.join(", ")}</small>
               </div>
-              <div className="compactIdentity">
-                <strong>
-                  {op?.line_number || order.route || "Fără linie"}
-                </strong>
-                <span>{order.truck || "Fără camion"}</span>
-                {order.order_ref && <small>{order.order_ref}</small>}
-              </div>
-              <div className="compactTrailers">
-                {paired ? (
-                  <>
-                    <div>
-                      <small>GEF 1</small> {op?.current_trailer || "—"}
-                    </div>
-                    <div>
-                      <small>GEF 2</small> {op?.next_trailer || "—"}
-                    </div>
-                  </>
-                ) : (
-                  <div>
-                    <small>
-                      {op?.trailers.find((t) => t.role === "tour")?.label ||
-                        "Tură"}
-                    </small>{" "}
-                    {op?.tour_trailer || order.trailer || "—"}
-                  </div>
-                )}
-              </div>
-              <div className="compactPoint">
-                <ActivePoint op={op} row={row} />
-              </div>
-              <div className="compactMoment">
-                {op?.stages.length
-                  ? op.stages.map((stage) => (
-                      <div key={stage.action_index}>
-                        <strong>{when({ ...stage, date: null })}</strong>
-                        {stage.date && <small>{stage.date}</small>}
-                      </div>
-                    ))
-                  : "Fără oră"}
-              </div>
+              <CompactFields order={order} op={op} comparison={row?.points} />
               <div className="compactChecks">
                 {row ? (
                   <Checks row={row} verified={verified} original={original} />

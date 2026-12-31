@@ -443,6 +443,7 @@ function App() {
       </Suspense>
     );
   const done = job?.status === "review" || job?.status === "confirmed";
+  const confirmed = ai && job?.status === "confirmed";
   const choices: [ImportMode, string, typeof ScanLine][] = [];
   if (settings?.mode === "private")
     choices.push(["private", "OpenAI", Sparkles]);
@@ -467,7 +468,7 @@ function App() {
           </span>
         </nav>
       </header>
-      <main>
+      <main className={confirmed ? "confirmedImport" : undefined}>
         <div className="title">
           <h1>
             Toyota <em>/</em> Import OCR
@@ -477,7 +478,7 @@ function App() {
             {settings && !enabled ? "Mod blocat" : modeName(mode)}
           </label>
         </div>
-        <p>Importă PDF-ul și verifică orderele de transport.</p>
+        {!confirmed && <p>Importă PDF-ul și verifică orderele de transport.</p>}
         <div className="layout">
           <section>
             <div className="steps">
@@ -518,7 +519,6 @@ function App() {
                     <X />
                   </button>
                 </div>
-                {ai && job && <Consumption job={job} />}
                 {ai && job?.error_code && (
                   <div role="alert">{describeError(job.error_code)}</div>
                 )}
@@ -539,19 +539,24 @@ function App() {
                     Verifică orderele <ArrowRight />
                   </button>
                 )}
-                {ai && job && settings && plan?.items[0] && !error && (
-                  <PagePicker
-                    key={job.id + "-" + job.revision}
-                    job={job}
-                    plan={plan.items[0]}
-                    choice={choice}
-                    settings={settings}
-                    budget={budget}
-                    busy={!!busy}
-                    send={sendPages}
-                    expandOnMount={pickMore}
-                  />
-                )}
+                {ai &&
+                  job &&
+                  job.status !== "confirmed" &&
+                  settings &&
+                  plan?.items[0] &&
+                  !error && (
+                    <PagePicker
+                      key={job.id + "-" + job.revision}
+                      job={job}
+                      plan={plan.items[0]}
+                      choice={choice}
+                      settings={settings}
+                      budget={budget}
+                      busy={!!busy}
+                      send={sendPages}
+                      expandOnMount={pickMore}
+                    />
+                  )}
                 {!ai &&
                   ((job?.status === "uploaded" && plan && !error) ||
                     (local && job?.status === "failed")) && (
@@ -717,10 +722,9 @@ function App() {
               </div>
             )}
           </section>
-          <Budget
-            snapshot={budget}
-            privateMode={settings?.mode === "private"}
-          />
+          <Budget snapshot={budget} privateMode={settings?.mode === "private"}>
+            {ai && <Consumption job={job} />}
+          </Budget>
         </div>
         <footer>
           <ShieldCheck />

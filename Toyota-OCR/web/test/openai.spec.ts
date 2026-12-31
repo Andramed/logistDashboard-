@@ -175,7 +175,26 @@ test("OpenAI · verificare, previzualizare, consimțământ, corecție și înc�
   const review = button(page, "Verifică orderele");
   await expect(review).toBeVisible();
   expect(posts).toEqual(["check", "imports", "recognize"]);
-  await expect(page.getByText("Consum raportat de OpenAI")).toBeVisible();
+  const usage = page
+    .getByRole("complementary")
+    .getByRole("button", { name: "Consum de tokeni" });
+  const dialog = page.getByRole("dialog", {
+    name: "Consum raportat de OpenAI",
+  });
+  await expect(usage).toBeVisible();
+  await expect(page.locator(".aiUsage")).toBeHidden();
+  await usage.focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("1.800 tokeni");
+  await expect(dialog).toContainText("Pag. 3 · gpt-6.3-astra");
+  await expect(dialog).toContainText(
+    "1.250 intrare · 550 ieșire · 1.800 total",
+  );
+  await expect(dialog.getByRole("button", { name: "Închide" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(usage).toBeFocused();
   await expect(
     page.getByText(/Pagini analizate de OpenAI · 1 din 5/),
   ).toBeVisible();
@@ -226,7 +245,10 @@ test("OpenAI · verificare, previzualizare, consimțământ, corecție și înc�
   await expect(consent(page)).not.toBeChecked();
   await expect(button(page, "Pagina 3")).toHaveCount(0);
   await expect(model).toHaveValue("gpt-6.3-astra");
-  await expect(page.locator(".aiUsage")).toContainText("gpt-6.3-astra");
+  await usage.click();
+  await expect(dialog).toContainText("gpt-6.3-astra");
+  await dialog.getByRole("button", { name: "Închide" }).click();
+  await expect(usage).toBeFocused();
   await model.selectOption("gpt-5.4-2026-03-05");
   await expect(consent(page)).not.toBeChecked();
   await consent(page).check();
@@ -239,7 +261,12 @@ test("OpenAI · verificare, previzualizare, consimțământ, corecție și înc�
     page.getByText(/Pagini analizate de OpenAI · 2 din 5/),
   ).toBeVisible();
   await expect(page.locator("article")).toHaveCount(2);
-  await expect(page.locator(".aiUsage")).toContainText("gpt-5.4-2026-03-05");
+  await usage.click();
+  await expect(dialog).toContainText("3.600 tokeni");
+  await expect(dialog).toContainText("Pag. 3 · gpt-6.3-astra");
+  await expect(dialog).toContainText("Pag. 1 · gpt-5.4-2026-03-05");
+  await page.mouse.click(6, 6);
+  await expect(dialog).toBeHidden();
   await review.click();
   await button(page, "Verificare individuală").click();
   await expect(page.locator(".orderKicker")).toContainText("Orderul 2");
@@ -449,10 +476,17 @@ test("OpenAI · verificare și confirmare locală explicită, fără o nouă ana
   expect(confirmed.draft.orders[0].route).toBe("DKV5 12");
   expect(confirmed.extraction.orders[0].route.raw).toBe("DKV5 09");
   await expect(page.getByText("Import local confirmat")).toBeVisible();
-  const id = await page.locator(".receipt code").textContent();
+  const receipt = page.locator(".receipt");
+  const line = receipt.getByRole("article");
+  await expect(line).toContainText("DKV512");
+  await expect(line).toContainText("LTM9000");
+  await expect(receipt).not.toContainText(confirmed.saved_ids[0]);
+  await expect(receipt).not.toContainText("Orderul 1");
+  await expect(receipt.locator("code")).toHaveCount(0);
   await button(page, "Închide importul").click();
   await upload(page, 1);
-  await expect(page.locator(".receipt code")).toHaveText(id!);
+  await expect(line).toContainText("DKV512");
+  await expect(receipt).not.toContainText(confirmed.saved_ids[0]);
   await expect(send(page)).toHaveCount(0);
 });
 
@@ -1142,4 +1176,44 @@ test("Citiri · după reunire corectez numai oprirea din a doua citire", async (
   await expect(same.first().locator(".draftReading")).toHaveCount(0);
   await expect(same.last().locator(".draftReading")).toHaveText("23:59");
   await expect(same.last().locator(".rawReading")).toHaveText("OpenAI · 23³⁰");
+});
+
+test("Buget · raport lipsă după eroare, fără retrimitere la redeschidere", async ({
+  page,
+}) => {
+  const budget = page.getByRole("complementary");
+  const open = budget.getByRole("button", { name: "Consum de tokeni" });
+  const dialog = page.getByRole("dialog", {
+    name: "Consum raportat de OpenAI",
+  });
+  let attempts = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/recognize")) attempts++;
+  });
+  await start(page);
+  await expect(
+    budget.getByRole("progressbar", { name: "Disponibil advanced" }),
+  ).toBeVisible();
+  await open.click();
+  await expect(dialog).toContainText("Fără consum raportat");
+  await page.keyboard.press("Escape");
+  await upload(page, 8);
+  await button(page, "Pagina 2").click();
+  await button(page, "Pagina 3").click();
+  await consent(page).check();
+  await send(page).click();
+  await expect(page.getByRole("alert")).toContainText("Limită OpenAI atinsă");
+  await page.reload();
+  await expect(budget).toContainText("Există cereri nereușite");
+  await open.click();
+  await expect(dialog).toContainText("Limită OpenAI atinsă");
+  await expect(dialog).toContainText("Pag. 1, 2, 3");
+  await expect(dialog).toContainText("Nereușit");
+  await expect(dialog.locator(".aiLine strong")).toHaveText(
+    "Fără consum raportat",
+  );
+  await dialog.getByRole("button", { name: "Închide" }).click();
+  await expect(open).toBeFocused();
+  await expect(send(page)).toBeDisabled();
+  expect(attempts).toBe(1);
 });

@@ -120,6 +120,15 @@ test("DOSTAVKA · două ordere cu 1, 2, 1, 2, livrare prezentă sau lipsă și E
   const done = await (await reply).json();
   expect(done.extraction.orders[0].stops).toHaveLength(5);
   expect(done.draft.orders[1].stops).toHaveLength(4);
+  const saved = page
+    .getByRole("region", { name: "Ordere confirmate" })
+    .getByRole("article");
+  await expect(saved).toHaveCount(2);
+  await expect(saved.first()).toContainText("Test B");
+  await expect(saved.last()).toContainText("Livrare lipsă");
+  await expect(saved.last()).toContainText("ETA 00:00");
+  await expect(saved.last()).toContainText("Livrarea lipsește");
+  await expect(saved.last()).not.toContainText(/Colectare test|Test B|23:40/);
   await expect(receipt(page)).toContainText("Livrare lipsă");
   await expect(receipt(page)).not.toContainText(
     /Colectare test|Schimbă referința|Stabilește referința/,
@@ -413,7 +422,9 @@ test("Puncte DKV · două variante în primul import se păstrează până la al
   const choices = button(page, "Stabilește referința DKV5");
   await expect(choices).toHaveCount(2);
   await choices.last().click();
-  await expect(receipt(page)).toContainText("Folosești punctele orderului 2");
+  await expect(receipt(page)).toContainText(
+    "Folosești traseul Colectare fictivă B → Test B",
+  );
   await button(page, "Confirmă referința DKV5").click();
   await expect(receipt(page)).toContainText("a fost salvată local");
   await expect(choices).toHaveCount(0);

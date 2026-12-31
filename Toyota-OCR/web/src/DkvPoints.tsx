@@ -9,6 +9,7 @@ import type {
 } from "./api/contract";
 import { api, ToyotaError } from "./api/toyota";
 import { when } from "./reviewModel";
+import { compactOrderLabel } from "./CompactFields";
 import "./dkvPoints.css";
 
 const titles = {
@@ -280,8 +281,14 @@ export function DkvPanel({
   );
 }
 
-export function DkvReceipt({ job }: { job: Job }) {
-  const { data, failure, update } = useDkvPoints(job);
+export function DkvReceipt({
+  job,
+  dkv,
+}: {
+  job: Job;
+  dkv: ReturnType<typeof useDkvPoints>;
+}) {
+  const { data, failure, update } = dkv;
   const [choice, choose] = useState<number>();
   const [saving, lock] = useState(false);
   const [message, notify] = useState("");
@@ -315,18 +322,26 @@ export function DkvReceipt({ job }: { job: Job }) {
   if (!data?.items.length) return null;
   return (
     <section className="dkvReceipt" aria-label="Referințe DKV locale">
+      <h3>Referințe DKV locale</h3>
       {message && <p role="status">{message}</p>}
       {data.items.map((item) => {
+        const order = job.draft?.orders[item.order_index];
+        if (order?.decision !== "include") return null;
+        const line = job.operations.find(
+          (op) => op.order_index === item.order_index,
+        )?.line_number;
         const active = choice === item.order_index;
         return (
           <details
             key={item.order_index}
             className="dkvPoints"
             data-warning={item.status !== "match"}
-            open={item.status !== "match"}
+            open={
+              hasDkvWarning(item) || (item.eligible && item.status !== "match")
+            }
           >
             <summary>
-              Orderul {item.order_index + 1} · {item.family}
+              {compactOrderLabel(order, line)}
               <b>
                 {item.status === "match" && item.eligible
                   ? "Referință locală"
@@ -339,7 +354,8 @@ export function DkvReceipt({ job }: { job: Job }) {
               (active ? (
                 <div className="dkvChoice">
                   <p>
-                    Folosești punctele orderului {item.order_index + 1} pentru
+                    Folosești traseul{" "}
+                    {item.points.map((point) => point.site).join(" → ")} pentru
                     toate liniile {item.family}? Orderele confirmate rămân
                     neschimbate.
                   </p>
